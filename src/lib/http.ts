@@ -242,7 +242,7 @@ export async function handle(req: Request, path: string[]) {
         })
         .parse(await body(req));
       await limit('login-account:' + hash(d.email), 10);
-      const secret = await login(d.role, d.email, d.password);
+      const secret = await login(d.role, d.email, d.password, clientKey(req));
       (await cookies()).set('staff_session', secret, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',

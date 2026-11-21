@@ -1,5 +1,5 @@
 import { db } from './db';
-import { ApiError, hash, token } from './security';
+import { ApiError, hash, releaseSignIn, reserveSignIn, signInSlots, token } from './security';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password';
 
 export type LoginRole = 'ADMIN' | 'DRIVER';
@@ -14,8 +14,8 @@ async function find(role: LoginRole, email: string): Promise<Account | null> {
 }
 
 /**
- * Records the outcome of a sign-in attempt. Failed attempts are only counted for operations
- * visibility; by policy an account is never locked, however many wrong passwords were tried.
+ * Records the outcome of a sign-in attempt on the account (failed count for operations visibility).
+ * Brute-force limits live in reserveSignIn: they pause sign-in for a while, they never lock an account for good.
  */
 async function record(role: LoginRole, id: string, ok: boolean, rehash?: string) {
   const data = ok
@@ -26,8 +26,11 @@ async function record(role: LoginRole, id: string, ok: boolean, rehash?: string)
 }
 
 /** Returns the opaque session secret on success. All failures present the same message. */
-export async function login(role: LoginRole, email: string, password: string): Promise<string> {
+export async function login(role: LoginRole, email: string, password: string, network?: string): Promise<string> {
   const fail = () => new ApiError(401, 'That email or password is incorrect. Please check them and try again.');
+  // Counted the same way whether or not the account exists, so the limit never reveals which emails are real.
+  const slots = signInSlots(role, email.toLowerCase(), network);
+  await reserveSignIn(slots);
   const user = await find(role, email);
   if (!user) {
     await burnPasswordCheck(password);
@@ -39,6 +42,7 @@ export async function login(role: LoginRole, email: string, password: string): P
     throw fail();
   }
   await record(role, user.id, true, rehash ? await hashPassword(password) : undefined);
+  await releaseSignIn(slots);
   const secret = token();
   await db.session.create({
     data: {

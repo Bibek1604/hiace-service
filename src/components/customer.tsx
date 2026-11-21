@@ -119,6 +119,24 @@ export function SearchForm({ initial = {} }: { initial?: Record<string, string> 
     </>
   );
 }
+/** Short amenities read as acronyms (AC, TV, USB); longer ones get a capital first letter. */
+const amenityLabel = (a: string) => (a.length <= 3 ? a.toUpperCase() : a.charAt(0).toUpperCase() + a.slice(1));
+/** The vehicle photo, or a small bus placeholder when there is none or it fails to load. */
+function TripPhoto({ images, name, type }: { images: string[]; name: string; type: string }) {
+  // Tries each uploaded photo in turn, so one missing file does not hide the others.
+  const [index, setIndex] = useState(0);
+  const image = images[index];
+  return (
+    <div className={'trip-media' + (image ? '' : ' no-photo')}>
+      {image ? (
+        <img className="trip-photo" src={'/api/images/' + image} alt={name} loading="lazy" onError={() => setIndex((i) => i + 1)} />
+      ) : (
+        <BusFront size={30} strokeWidth={1.5} aria-hidden="true" />
+      )}
+      <span className="trip-type">{type}</span>
+    </div>
+  );
+}
 export function TripCard({ trip: t }: { trip: TripView }) {
   const copy = useSite().copy;
   // The seat page opens on the journey that was searched, with the same fare this card shows.
@@ -126,67 +144,61 @@ export function TripCard({ trip: t }: { trip: TripView }) {
     to = t.stops[t.journey.to],
     partial = t.journey.from !== 0 || t.journey.to !== t.stops.length - 1;
   const journey = partial ? '?' + new URLSearchParams({ from: from.locationId, to: to.locationId }) : '';
+  const seats = t.available ?? 0,
+    soldOut = seats === 0;
   return (
-    <article className="trip-card">
-      {t.vehicle.images[0] ? (
-        <img
-          className="trip-photo"
-          src={'/api/images/' + t.vehicle.images[0].key}
-          alt={t.vehicle.name}
-          loading="lazy"
-        />
-      ) : (
-        <div className="vehicle-placeholder">
-          <BusFront size={56} strokeWidth={1.25} />
-        </div>
-      )}
+    <article className={'trip-card' + (soldOut ? ' sold-out' : '')}>
+      <TripPhoto images={t.vehicle.images.map((i) => i.key)} name={t.vehicle.name} type={t.vehicle.type} />
       <div className="trip-body">
         <div className="trip-top">
-          <div>
-            <h3>{t.vehicle.name}</h3>
-            <span className="muted" style={{ fontSize: 'var(--text-caption)' }}>
-              {t.vehicle.operator} · {t.vehicle.type}
-            </span>
-          </div>
-          <Badge
-            status={t.available === 0 ? 'SOLD OUT' : String(t.available ?? 0) + ' seats left'}
-          />
-        </div>
-        <div className="trip-route">
-          {from.name} <span className="blue">→</span> {to.name}
+          <h3 className="trip-route">
+            {from.name} → {to.name}
+          </h3>
+          <span className={'seat-pill' + (soldOut ? ' none' : seats <= 5 ? ' few' : '')}>{soldOut ? 'Sold out' : seats + (seats === 1 ? ' seat left' : ' seats left')}</span>
         </div>
         {partial && (
-          <div className="muted" style={{ fontSize: 'var(--text-caption)' }}>
+          <p className="trip-note">
             Part of {t.route.origin.name} → {t.route.destination.name}
-          </div>
+          </p>
         )}
-        <div className="times">
+        <div className="trip-times">
           <div>
             <strong>{nepalTime(t.boardsAt)}</strong>
-            <div className="muted" style={{ fontSize: 'var(--text-caption)' }}>
-              {dateLabel(t.boardsAt)}
-            </div>
+            <span>{from.name}</span>
           </div>
-          <span className="line" />
-          <Clock3 size={15} className="muted" />
-          <span className="muted" style={{ fontSize: 'var(--text-caption)' }}>
-            {travelHours(to.offsetMinutes - from.offsetMinutes)}
-          </span>
-          <span className="line" />
-          <strong>{nepalTime(t.dropsAt)}</strong>
+          <div className="trip-duration">
+            <span>
+              <Clock3 size={13} /> {travelHours(to.offsetMinutes - from.offsetMinutes)}
+            </span>
+          </div>
+          <div className="end">
+            <strong>{nepalTime(t.dropsAt)}</strong>
+            <span>{to.name}</span>
+          </div>
         </div>
-        <div className="trip-meta">
-          {t.vehicle.amenities.map((a) => (
-            <span key={a}>✓ {a}</span>
-          ))}
-        </div>
+        <p className="trip-vehicle">
+          {dateLabel(t.boardsAt)} · {t.vehicle.name} · {t.vehicle.operator}
+        </p>
+        {t.vehicle.amenities.length > 0 && (
+          <ul className="trip-tags" aria-label="Amenities">
+            {t.vehicle.amenities.map((a) => (
+              <li key={a}>{amenityLabel(a)}</li>
+            ))}
+          </ul>
+        )}
         <div className="trip-footer">
           <span className="price">
             {money(t.fare)} <small>{copy.search.perSeat}</small>
           </span>
-          <Link href={'/trips/' + t.id + journey} className="button">
-            Choose seats <ArrowRight size={15} />
-          </Link>
+          {soldOut ? (
+            <span className="button disabled" aria-disabled="true">
+              Sold out
+            </span>
+          ) : (
+            <Link href={'/trips/' + t.id + journey} className="button">
+              Choose seats <ArrowRight size={15} />
+            </Link>
+          )}
         </div>
       </div>
     </article>

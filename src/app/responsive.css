@@ -871,3 +871,188 @@ body:has(.staff-shell) .site-footer {
 .search-form .search-to input:focus {
   outline-color: var(--blue);
 }
+
+/* Trip card: route first, then times with places, then vehicle details, then price and action. */
+.trip-card {
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 2px rgba(15, 42, 67, 0.04);
+}
+.trip-card:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--blue) 35%, white);
+  box-shadow: 0 8px 22px rgba(15, 42, 67, 0.08);
+}
+.trip-photo {
+  aspect-ratio: 16 / 7;
+  height: auto;
+}
+.vehicle-placeholder {
+  height: 72px;
+  color: #9aaac0;
+}
+.trip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+.trip-top {
+  align-items: center;
+}
+.trip-card .trip-route {
+  margin: 0;
+  font-size: var(--text-h3, 18px);
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.3;
+}
+.trip-note {
+  margin: -8px 0 0;
+  font-size: var(--text-caption, 12px);
+  color: var(--muted);
+}
+.seat-pill {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #e6f6ec;
+  color: #17663a;
+}
+.seat-pill.few {
+  background: #fff3d6;
+  color: #7a5200;
+}
+.seat-pill.none {
+  background: #eef1f5;
+  color: #5a6a7e;
+}
+.trip-times {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5f8fc;
+}
+.trip-times > div:not(.trip-duration) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.trip-times .end {
+  text-align: right;
+}
+.trip-times strong {
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem);
+  color: var(--navy);
+  white-space: nowrap;
+}
+.trip-times > div > span {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trip-duration {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border-top: 1px dashed #c5d2e3;
+}
+.trip-duration > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: -10px;
+  padding: 0 8px;
+  background: #f5f8fc;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.trip-vehicle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.trip-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.trip-tags li {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: #43546b;
+}
+.trip-card .trip-footer {
+  margin-top: auto;
+  padding-top: 14px;
+}
+.trip-card.sold-out .trip-photo {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.button.disabled {
+  background: #e6ebf2;
+  color: #5a6a7e;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Trip card photo: wide photo with the vehicle type on it, or a tidy strip when there is no photo. */
+.trip-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #eef3fa;
+  overflow: hidden;
+}
+.trip-media .trip-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+.trip-media.no-photo {
+  aspect-ratio: auto;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8fa2bd;
+}
+.trip-type {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.trip-card.sold-out .trip-media .trip-photo {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+/* Wider cards on desktop: two per row, so times and route never squeeze. */
+@media screen and (min-width: 768px) {
+  .trip-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+  }
+}

@@ -74,6 +74,52 @@ export async function limit(key: string, maximum = 10) {
   if (rows[0].count > maximum)
     throw new ApiError(429, 'Too many attempts. Try again in 15 minutes.');
 }
+/** The caller's IP. Vercel sets x-real-ip itself (clients cannot forge it); elsewhere it needs TRUST_PROXY=true. */
 export function clientKey(req: Request) {
-  return process.env.TRUST_PROXY === 'true' ? req.headers.get('x-real-ip') || 'shared' : 'shared';
+  const trusted = process.env.TRUST_PROXY === 'true' || process.env.VERCEL === '1';
+  return trusted ? req.headers.get('x-real-ip') || 'shared' : 'shared';
+}
+
+/*
+ * Sign-in brute-force protection. Always on, unlike the opt-in RATE_LIMITS throttling above.
+ * Every attempt reserves a slot before the password is checked, so parallel guesses cannot slip past;
+ * a successful sign-in gives the slots back. Over the limit, the password is not checked at all.
+ */
+export const SIGN_IN_WINDOW_MS = 15 * 60000;
+export const SIGN_IN_LIMITS = { account: 10, network: 20 } as const;
+type Slot = { key: string; maximum: number };
+async function bump(key: string, by: 1 | -1) {
+  const now = new Date(),
+    reset = new Date(Date.now() + SIGN_IN_WINDOW_MS);
+  const rows = await db.$queryRaw<{ count: number; resetAt: Date }[]>`
+    INSERT INTO "RateLimit" ("key","count","resetAt") VALUES (${key}, ${by > 0 ? 1 : 0}, ${reset})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN "RateLimit"."resetAt" < ${now} THEN ${by > 0 ? 1 : 0} ELSE GREATEST("RateLimit"."count" + ${by}, 0) END,
+      "resetAt" = CASE WHEN "RateLimit"."resetAt" < ${now} THEN ${reset} ELSE "RateLimit"."resetAt" END
+    RETURNING "count", "resetAt"`;
+  return rows[0];
+}
+export function signInSlots(role: string, email: string, network?: string): Slot[] {
+  const slots: Slot[] = [{ key: 'signin:account:' + role + ':' + hash(email), maximum: SIGN_IN_LIMITS.account }];
+  if (network && network !== 'shared') slots.push({ key: 'signin:network:' + hash(network), maximum: SIGN_IN_LIMITS.network });
+  return slots;
+}
+/** Reserves one attempt on every slot, or throws 429 (with the wait time) when any slot is used up. */
+export async function reserveSignIn(slots: Slot[]) {
+  const results = await Promise.all(slots.map(async (s) => ({ ...s, ...(await bump(s.key, 1)) })));
+  const over = results.filter((r) => r.count > r.maximum);
+  if (over.length) {
+    const until = Math.max(...over.map((r) => new Date(r.resetAt).getTime()));
+    const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+    throw new ApiError(
+      429,
+      `Too many sign-in attempts. For your security, sign-in is paused for ${minutes} minute${minutes === 1 ? '' : 's'}. Please try again after that.`,
+    );
+  }
+}
+/** After a successful sign-in: the account starts fresh and the network gets its attempt back. */
+export async function releaseSignIn(slots: Slot[]) {
+  const [account, ...rest] = slots;
+  await db.rateLimit.deleteMany({ where: { key: account.key } });
+  await Promise.all(rest.map((s) => bump(s.key, -1)));
 }

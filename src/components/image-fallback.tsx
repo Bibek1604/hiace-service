@@ -8,7 +8,7 @@ export function ImageFallback() {
   useEffect(() => {
     const onError = (event: Event) => {
       const image = event.target;
-      if (!(image instanceof HTMLImageElement) || !image.src.includes('/api/images/')) return;
+      if (!(image instanceof HTMLImageElement) || !image.src.includes('/api/images/') || image.classList.contains('trip-photo')) return;
       image.src = PLACEHOLDER;
       image.alt = 'Image not available';
     };

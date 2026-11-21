@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { list, save } from '../src/lib/admin';
 import { login } from '../src/lib/auth';
+import { SIGN_IN_LIMITS } from '../src/lib/security';
 import { hashPassword } from '../src/lib/password';
 import { createLayout, getLayout, publishLayout, saveDraft } from '../src/lib/layouts';
 import { makeDriver, makeTenant, sha256Hex } from './helpers';
@@ -108,16 +109,29 @@ test('tenant isolation and no lockout', { skip: !enabled }, async () => {
       /tenant_mismatch/,
     );
 
-    // No lockout policy: every wrong password is refused on its own, and the right one still works afterwards.
+    // Brute-force protection: after SIGN_IN_LIMITS.account wrong passwords, sign-in pauses for the window, even
+    // with the right password. When the window ends the right password works and the count starts again.
     const accounts = [
       { role: 'DRIVER', email: driver.email, password: driver.password },
       { role: 'ADMIN', email: admin.email, password },
     ] as const;
     for (const account of accounts) {
-      for (let i = 0; i < 12; i++) await assert.rejects(login(account.role, account.email, 'wrong-password-' + i), rejectsWith(401));
-      const secret = await login(account.role, account.email, account.password);
+      const network = 'test-net-' + randomUUID();
+      for (let i = 0; i < SIGN_IN_LIMITS.account; i++)
+        await assert.rejects(login(account.role, account.email, 'wrong-password-' + i, network), rejectsWith(401));
+      await assert.rejects(login(account.role, account.email, 'wrong-password-x', network), rejectsWith(429));
+      await assert.rejects(login(account.role, account.email, account.password, network), rejectsWith(429));
+      // The pause ends: expire the counters as if 15 minutes had passed.
+      await db.rateLimit.updateMany({ where: { key: { startsWith: 'signin:' } }, data: { resetAt: new Date(Date.now() - 1000) } });
+      const secret = await login(account.role, account.email, account.password, network);
       assert.ok(await db.session.findUnique({ where: { id: sha256Hex(secret) } }));
+      // A successful sign-in clears the account's count, so a later typo is just a normal wrong password.
+      await assert.rejects(login(account.role, account.email, 'typo', network), rejectsWith(401));
     }
+    // An unknown email is limited exactly like a real one, so the limit cannot reveal which accounts exist.
+    const ghost = 'nobody-' + randomUUID() + '@test.local';
+    for (let i = 0; i < SIGN_IN_LIMITS.account; i++) await assert.rejects(login('ADMIN', ghost, 'x'), rejectsWith(401));
+    await assert.rejects(login('ADMIN', ghost, 'x'), rejectsWith(429));
     assert.equal((await db.adminUser.findUniqueOrThrow({ where: { id: admin.id } })).lockedUntil, null);
   } finally {
     await db.$disconnect();
