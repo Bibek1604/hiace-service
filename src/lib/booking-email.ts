@@ -43,7 +43,7 @@ export function ticketEmail(t: TicketEmailInput) {
   ];
   const subject = `Booking confirmed ${t.reference}: ${t.from} to ${t.to}`;
   const text =
-    'Your Sajilo Yatra booking is confirmed.\n\n' +
+    'Your Yatru Booking booking is confirmed.\n\n' +
     rows.map(([k, v]) => k + ': ' + v).join('\n') +
     '\n\nKeep your booking number for check-in. Reach the boarding point 15 minutes before departure.';
   const html =

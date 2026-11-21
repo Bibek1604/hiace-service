@@ -1,23 +1,26 @@
 'use client';
 import { useState } from 'react';
-import { BusFront, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { api, ErrorBox, onForm } from './common';
+import { api, ErrorBox, Logo, onForm } from './common';
+import { useSite } from './site-context';
 import { Button } from './ui/button';
 import { PasswordInput } from './ui/password-input';
 export function SignIn() {
   const [error, setError] = useState<unknown>(null),
     [pending, setPending] = useState(false);
+  const site = useSite();
   const asked = useSearchParams().get('role')?.toUpperCase();
   // Workspace and email are controlled so a wrong password never clears them (React resets form fields after an action).
   const [role, setRole] = useState(['ADMIN', 'DRIVER'].includes(asked ?? '') ? asked! : 'DRIVER'),
     [email, setEmail] = useState('');
   return (
     <main className="auth-page">
-      <div className="brand">
-        <BusFront className="blue" />
-        SajiloYatra
-      </div>
+      <Link href="/" className="brand">
+        <Logo site={site} size={36} />
+        {site.brand.name}
+      </Link>
       <h1 className="display" style={{ marginTop: 30 }}>{role === 'ADMIN' ? 'Admin sign in' : 'Driver sign in'}</h1>
       <p className="muted">Secure access for administrators and drivers.</p>
       <form

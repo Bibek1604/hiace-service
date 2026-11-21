@@ -21,7 +21,7 @@ const href = z
 export const COPY = {
   seo: {
     _title: 'Search engines and app',
-    title: ['Sajilo Yatra — Nepal, one journey at a time', 'Browser tab and search title'],
+    title: ['Yatru Booking — Nepal, one journey at a time', 'Browser tab and search title'],
     description: ['Find your next ride across Nepal. Choose your seat, pay by QR, and track your booking securely.', 'Search engine description'],
     appDescription: ['Book bus, microbus and jeep seats across Nepal.', 'Installed app description'],
   },
@@ -125,11 +125,11 @@ export const siteContentSchema = z.object({
   copy: copySchema,
   brand: z
     .object({
-      name: text(40, 'Sajilo Yatra'),
+      name: text(40, 'Yatru Booking'),
       tagline: text(80, 'Nepal, one journey at a time'),
       logo: image,
     })
-    .default({ name: 'Sajilo Yatra', tagline: 'Nepal, one journey at a time', logo: '' }),
+    .default({ name: 'Yatru Booking', tagline: 'Nepal, one journey at a time', logo: '' }),
   theme: z
     .object({ primary: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#2563eb'), dark: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#123b75') })
     .default({ primary: '#2563eb', dark: '#123b75' }),
@@ -163,10 +163,10 @@ export const siteContentSchema = z.object({
       phone: text(40, ''),
       email: text(100, ''),
       address: text(120, ''),
-      copyright: text(100, 'Sajilo Yatra. All rights reserved.'),
+      copyright: text(100, 'Yatru Booking. All rights reserved.'),
       links: z.array(z.object({ label: z.string().trim().min(1).max(30), href })).max(6).default([]),
     })
-    .default({ about: 'Book seats on buses, microbuses and jeeps across Nepal. No account needed.', phone: '', email: '', address: '', copyright: 'Sajilo Yatra. All rights reserved.', links: [] }),
+    .default({ about: 'Book seats on buses, microbuses and jeeps across Nepal. No account needed.', phone: '', email: '', address: '', copyright: 'Yatru Booking. All rights reserved.', links: [] }),
 });
 export type SiteContent = z.infer<typeof siteContentSchema>;
 /** Defaults for every field; stored values are validated and merged over these. */

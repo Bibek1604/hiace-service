@@ -6,6 +6,7 @@ import { ArrowRight, Clock3, Route as RouteIcon } from 'lucide-react';
 import { api } from './common';
 import { TripResults } from './customer';
 import { nepalTime } from '@/lib/utils';
+import { nepalDateString } from '@/lib/nepal-time';
 import type { TripView } from '@/lib/types';
 
 type Page = { items: TripView[]; nextPage: number | null };
@@ -107,6 +108,13 @@ export function HomeDepartures({ today }: { today: string }) {
     return [...seen.values()].slice(0, 8);
   }, [upcoming.data]);
   const next = upcoming.data?.items[0];
+  // Open on the day of the next departure (for example tomorrow, when nothing is left today) until the person picks a day.
+  const [picked, setPicked] = useState(false);
+  const nextDay = next ? nepalDateString(new Date(next.boardsAt)) : null;
+  useEffect(() => {
+    if (!picked && nextDay && days.some((d) => d.date === nextDay)) setDate(nextDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked, nextDay]);
   const day = days.find((d) => d.date === date)!;
   const searchAll = '/search?' + new URLSearchParams({ origin: route?.origin ?? '', destination: route?.destination ?? '', date });
   return (
@@ -114,7 +122,10 @@ export function HomeDepartures({ today }: { today: string }) {
       {next && <NextDeparture trip={next} />}
       <div className="day-tabs" role="tablist" aria-label="Travel day">
         {days.map((d) => (
-          <DayTab key={d.date} date={d.date} label={d.label} route={route} active={d.date === date} onPick={() => setDate(d.date)} />
+          <DayTab key={d.date} date={d.date} label={d.label} route={route} active={d.date === date} onPick={() => {
+            setPicked(true);
+            setDate(d.date);
+          }} />
         ))}
       </div>
       {routes.length > 1 && (

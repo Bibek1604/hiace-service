@@ -58,10 +58,10 @@ export async function expire(tx: Prisma.TransactionClient, tripId?: string) {
           bookingId: b.id,
           dedupeKey: 'HOLD_EXPIRED:' + b.id,
           ...(b.customer.email
-            ? { channel: 'EMAIL', recipient: b.customer.email, subject: 'Sajilo Yatra ' + b.reference + ': seats no longer guaranteed' }
+            ? { channel: 'EMAIL', recipient: b.customer.email, subject: 'Yatru Booking ' + b.reference + ': seats no longer guaranteed' }
             : { recipient: b.customer.phone }),
           message:
-            'Sajilo Yatra ' +
+            'Yatru Booking ' +
             b.reference +
             ': your seat review hold has expired. Seats are no longer guaranteed. Your payment evidence is preserved for reconciliation. Check booking status or contact the driver.',
           expectedStatus: 'PAYMENT_RECONCILIATION_REQUIRED',

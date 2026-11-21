@@ -230,7 +230,7 @@ export function TripResults({ filters = '', home = false, emptyText }: { filters
           </Empty>
         )}
       </div>
-      {!home && (
+      {!home && !q.isLoading && (page > 1 || q.data?.nextPage) && (
         <div className="pagination">
           <Button variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
             Previous

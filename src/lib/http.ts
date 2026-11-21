@@ -463,7 +463,7 @@ export async function handle(req: Request, path: string[]) {
       });
       if (b) {
         const message =
-          'Your Sajilo Yatra booking access code is ' + code + '. It expires in 5 minutes.';
+          'Your Yatru Booking access code is ' + code + '. It expires in 5 minutes.';
         // The code goes to the email given at booking when there is one; otherwise to the phone by SMS.
         if (consoleOn) {
           console.warn('[dev] booking access code for ' + d.reference + ': ' + code + ' (configure SMTP or SMS for real delivery)');
@@ -471,7 +471,7 @@ export async function handle(req: Request, path: string[]) {
           try {
             await sendEmail({
               to: b.customer.email,
-              subject: 'Your Sajilo Yatra access code',
+              subject: 'Your Yatru Booking access code',
               text: message,
             });
           } catch {

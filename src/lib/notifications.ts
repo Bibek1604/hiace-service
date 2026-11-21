@@ -47,7 +47,7 @@ export async function dispatchNotifications() {
         const [text, html] = row.message.split(HTML_MARK);
         await sendEmail({
           to: row.recipient,
-          subject: row.subject ?? 'Sajilo Yatra booking update',
+          subject: row.subject ?? 'Yatru Booking update',
           text,
           html,
           messageId: row.id,

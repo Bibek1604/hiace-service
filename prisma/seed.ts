@@ -34,9 +34,9 @@ async function main() {
   const operator = await db.operator.upsert({
     where: { slug: 'sajilo-yatra-demo' },
     create: {
-      name: 'Sajilo Yatra Demo',
+      name: 'Yatru Booking Demo',
       slug: 'sajilo-yatra-demo',
-      contactName: 'Sajilo Yatra',
+      contactName: 'Yatru Booking',
       contactPhone: '9800000000',
       status: 'ACTIVE',
     },

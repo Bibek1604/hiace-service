@@ -15,13 +15,6 @@ export default async function Home() {
   return (
     <>
       <section className="hero">
-        {/* Decorative road drawn in CSS; photos come only from the admin's own uploads. */}
-        <div className="hero-road" aria-hidden="true">
-          <span className="hero-sun" />
-          <span className="hero-bus">
-            <BusFront size={26} />
-          </span>
-        </div>
         <div className="hero-inner">
           <span className="hero-tag">
             <MapPin size={12} /> {hero.tag.toUpperCase()}

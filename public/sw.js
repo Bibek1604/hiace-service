@@ -1,4 +1,4 @@
-// Sajilo Yatra service worker. It makes the app installable and gives a friendly offline page.
+// Yatru Booking service worker. It makes the app installable and gives a friendly offline page.
 // It deliberately never caches API responses, staff areas or booking pages: those hold private data.
 // Bump this whenever caching behaviour changes so installed clients discard old Next.js chunks.
 const VERSION = 'sy-v3';

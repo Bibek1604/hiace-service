@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Yatru Booking">
+  <rect width="64" height="64" rx="16" fill="#1d4fae"/>
+  <!-- Two roads meeting into one: a Y for Yatru -->
+  <path d="M17 14 L32 32 L47 14" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 32 V51" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -73,14 +73,14 @@ async function cancelInTx(tx: Prisma.TransactionClient, id: string, actorId: str
     },
   });
   const message =
-    'Sajilo Yatra ' + b.reference + ': your booking was cancelled by the driver. Reason: ' + reason +
+    'Yatru Booking ' + b.reference + ': your booking was cancelled by the driver. Reason: ' + reason +
     (refundStatus === 'NOT_REQUIRED' ? '' : ' Any payment you made will be reviewed for a refund; the driver will contact you.');
   await tx.notificationOutbox.create({
     data: {
       bookingId: b.id,
       dedupeKey: 'BOOKING_CANCELLED:' + b.id,
       ...(b.customer.email
-        ? { channel: 'EMAIL', recipient: b.customer.email, subject: 'Sajilo Yatra ' + b.reference + ': booking cancelled' }
+        ? { channel: 'EMAIL', recipient: b.customer.email, subject: 'Yatru Booking ' + b.reference + ': booking cancelled' }
         : { recipient: b.customer.phone }),
       message,
       expectedStatus: 'CANCELLED',

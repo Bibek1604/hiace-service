@@ -243,7 +243,7 @@ textarea {
   }
   .staff-tabs [aria-current='page'],
   .staff-tabs .tab-active {
-    color: #0c7a50;
+    color: var(--blue);
     font-weight: 700;
   }
   .staff-content {
@@ -275,8 +275,8 @@ textarea {
     text-transform: capitalize;
   }
   .more-links a[aria-current='page'] {
-    border-color: #0c7a50;
-    color: #0c7a50;
+    border-color: var(--blue);
+    color: var(--blue);
   }
   .more-actions {
     display: grid;
@@ -733,4 +733,141 @@ body:has(.staff-shell) .site-footer {
   .header .brand small {
     display: none;
   }
+}
+
+/* Inner pages: the header bar runs edge to edge (content no longer shows beside it while scrolling),
+   and its brand and links line up with the page content below, like the home header. */
+.header:not(.home-header) {
+  max-width: none;
+  padding-left: max(var(--space-page, 20px), env(safe-area-inset-left), calc((100vw - var(--page-max, 1120px)) / 2 + var(--space-page, 20px)));
+  padding-right: max(var(--space-page, 20px), env(safe-area-inset-right), calc((100vw - var(--page-max, 1120px)) / 2 + var(--space-page, 20px)));
+  border-bottom: 1px solid var(--line);
+}
+.brand-logo {
+  flex: 0 0 auto;
+}
+.home-header .brand-logo {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.7);
+}
+.site-footer .brand-logo {
+  width: 36px;
+  height: 36px;
+  box-shadow: none;
+}
+.auth-page > .brand {
+  color: var(--navy);
+}
+
+/* "How booking works" sits centred with the page, not stuck to the left edge. */
+.journey-steps {
+  /* The page above already ends with generous bottom padding. */
+  margin: calc(-1 * clamp(24px, 5vw, 60px)) auto 22px;
+  padding-bottom: clamp(24px, 4vw, 48px);
+}
+
+/* Search pages: "Page 1" lines up with the buttons beside it. */
+.pagination {
+  align-items: center;
+}
+.pagination > span {
+  min-width: 64px;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+
+/* Without contact details the footer has three columns, so it uses three tracks instead of leaving a gap. */
+@media (min-width: 761px) {
+  .site-footer-grid.no-contact {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
+}
+
+/*
+ * Clean look: flat colours, one accent (the brand blue) and no decorative shapes, so every screen reads clearly.
+ */
+.hero {
+  background: var(--showcase-blue);
+  min-height: 0;
+}
+.notice,
+.next-departure,
+.vehicle-placeholder {
+  background: #f3f7fd;
+}
+.trip-card:hover {
+  box-shadow: 0 8px 22px rgba(15, 42, 67, 0.08);
+}
+
+/* Staff portals use the same blue as the public site instead of green and rainbow accents. */
+.staff-content {
+  background: #f8fafc;
+}
+.staff-content .card::before,
+.staff-content .admin-form::before,
+.staff-content .payment-review::before,
+.staff-content .stat::after {
+  content: none;
+}
+.staff-content .stat {
+  background: #fff;
+}
+.staff-content .button:not(.secondary):not(.outline):not(.destructive),
+.staff-content .button:not(.secondary):not(.outline):not(.destructive):hover {
+  background: var(--blue);
+  box-shadow: none;
+}
+.staff-content .button:not(.secondary):not(.outline):not(.destructive):hover {
+  background: color-mix(in srgb, var(--blue) 85%, black);
+}
+.button.destructive {
+  background: #c62f42;
+  box-shadow: none;
+}
+.staff-shell aside .brand {
+  color: var(--navy);
+}
+.staff-shell aside nav a:hover {
+  background: #f1f5fb;
+  color: var(--navy);
+}
+.staff-shell aside nav a.nav-active {
+  background: #eaf1fd;
+  color: var(--blue);
+  box-shadow: inset 3px 0 var(--blue);
+}
+.staff-shell .sidebar-icon,
+.tone-0,
+.tone-1,
+.tone-2,
+.tone-3,
+.tone-4 {
+  background: #f1f5fb;
+  color: #4a6080;
+}
+.staff-shell aside nav a.nav-active .sidebar-icon {
+  background: #dbe7fb;
+  color: var(--blue);
+}
+.staff-content .data-table tbody tr:hover {
+  background: #f5f8fc;
+}
+.password-toggle:hover {
+  background: #eef3fb;
+  color: var(--blue);
+}
+/* Search fields all look the same: one label colour, plain white boxes. */
+.search-form .search-from,
+.search-form .search-to {
+  color: inherit;
+}
+.search-form .search-from input,
+.search-form .search-to input {
+  border-color: var(--line);
+  background: #fff;
+}
+.search-form .search-from input:focus,
+.search-form .search-to input:focus {
+  outline-color: var(--blue);
 }

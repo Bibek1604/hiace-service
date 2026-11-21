@@ -4,7 +4,7 @@ import { defaultSiteContent, parseSiteContent, siteContentSchema } from '../src/
 
 test('site content has complete defaults and falls back when stored data is corrupt', () => {
   const d = defaultSiteContent();
-  assert.equal(d.brand.name, 'Sajilo Yatra');
+  assert.equal(d.brand.name, 'Yatru Booking');
   assert.equal(d.benefits.length, 3);
   assert.deepEqual(parseSiteContent({ hero: { photos: 'bad' } }), d);
   assert.equal(parseSiteContent({ brand: { name: 'Yatra Nepal' } }).brand.name, 'Yatra Nepal');

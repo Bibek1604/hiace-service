@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { InstallApp } from './pwa';
 import { prepareImage } from '@/lib/image-client';
 import type { SiteContent } from '@/lib/site-content';
+import { useSite } from './site-context';
 /** A refused or failed API call. `reference` matches the requestId in the server logs. */
 export class ApiRequestError extends Error {
   constructor(
@@ -204,14 +205,9 @@ function useHydratedPathname() {
   useEffect(() => setPath(pathname), [pathname]);
   return path;
 }
-function Logo({ site }: { site: SiteContent }) {
-  return site.brand.logo ? (
-    <img src={site.brand.logo} alt={site.brand.name} className="brand-logo" />
-  ) : (
-    <span className="brand-mark">
-      <BusFront size={24} />
-    </span>
-  );
+/** The admin-uploaded logo, or the built-in Yatru Booking mark. Decorative: the brand name sits next to it. */
+export function Logo({ site, size }: { site: SiteContent; size?: number }) {
+  return <img src={site.brand.logo || '/logo.svg'} alt="" className="brand-logo" width={size ?? 44} height={size ?? 44} style={size ? { width: size, height: size } : undefined} />;
 }
 export function Header({ site }: { site: SiteContent }) {
   const path = useHydratedPathname();
@@ -262,7 +258,7 @@ export function Footer({ site }: { site: SiteContent }) {
     <>
     {path && path !== '/' && !path.startsWith('/staff') && <BookingSteps />}
     <footer className="site-footer">
-      <div className="site-footer-grid">
+      <div className={'site-footer-grid' + (f.phone || f.email || f.address ? '' : ' no-contact')}>
         <div>
           <Link href="/" className="brand">
             <Logo site={site} />
@@ -280,12 +276,14 @@ export function Footer({ site }: { site: SiteContent }) {
             </a>
           ))}
         </div>
-        <div>
-          <h4>{t.footerContact}</h4>
-          {f.phone && <a href={'tel:' + f.phone}>{f.phone}</a>}
-          {f.email && <a href={'mailto:' + f.email}>{f.email}</a>}
-          {f.address && <span>{f.address}</span>}
-        </div>
+        {(f.phone || f.email || f.address) && (
+          <div>
+            <h4>{t.footerContact}</h4>
+            {f.phone && <a href={'tel:' + f.phone}>{f.phone}</a>}
+            {f.email && <a href={'mailto:' + f.email}>{f.email}</a>}
+            {f.address && <span>{f.address}</span>}
+          </div>
+        )}
         <div>
           <h4>{t.footerApp}</h4>
           <InstallApp />
@@ -342,6 +340,7 @@ export function StaffShell({
   children: React.ReactNode;
 }) {
   const pathname = useHydratedPathname();
+  const site = useSite();
   const [collapsed, setCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const groups = role === 'admin'
@@ -374,17 +373,17 @@ export function StaffShell({
   return (
     <div className={'staff-shell' + (collapsed ? ' sidebar-collapsed' : '')}>
       <header className="staff-topbar">
-        <Link className="brand" href={'/' + role} aria-label="SajiloYatra home">
-          <BusFront size={22} />
-          <span>SajiloYatra<small>{role} portal</small></span>
+        <Link className="brand" href={'/' + role} aria-label={site.brand.name + ' home'}>
+          <Logo site={site} size={30} />
+          <span>{site.brand.name}<small>{role} portal</small></span>
         </Link>
         <span className="staff-topbar-user">{name}</span>
       </header>
       <aside>
         <div className="sidebar-top">
-        <Link className="brand" href={'/' + role} aria-label="SajiloYatra home">
-          <BusFront />
-          {!collapsed && <span>SajiloYatra<small>{role} portal</small></span>}
+        <Link className="brand" href={'/' + role} aria-label={site.brand.name + ' home'}>
+          <Logo site={site} size={32} />
+          {!collapsed && <span>{site.brand.name}<small>{role} portal</small></span>}
         </Link>
         <button className="sidebar-collapse" type="button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed((value) => !value)}><ChevronLeft size={17} /></button>
         </div>
