@@ -2,7 +2,8 @@
 import { SeatControls } from './seat-controls';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, CheckCircle2, Download, Search, X } from 'lucide-react';
+import { Plus, CheckCircle2, Download, Search, X, Armchair } from 'lucide-react';
+import { StaffSeatMap } from './seat-board';
 import { adminApi, api, Badge, ErrorBox, Sheet, Skeleton, StaffLink as Link, onForm } from './common';
 import { BookingDetail, TicketCheck, TripCancel } from './bookings';
 import { Button } from './ui/button';
@@ -76,7 +77,10 @@ export function AdminDashboard({ reports = false }: { reports?: boolean }) {
     <>
       <p className="eyebrow">OPERATIONS OVERVIEW</p>
       <div className="spread">
-        <h1>{reports ? 'Reports' : 'Dashboard'}</h1>
+        <div>
+          <h1>{reports ? 'Reports' : 'Dashboard'}</h1>
+          <p className="muted" style={{ margin: 0 }}>Live figures from your records. Periods are Nepal calendar days ending today; work still waiting (scheduled trips, payments, refunds) is always counted in full.</p>
+        </div>
         {q.data && (
           <Button variant="outline" onClick={csv}>
             <Download size={16} />
@@ -84,7 +88,6 @@ export function AdminDashboard({ reports = false }: { reports?: boolean }) {
           </Button>
         )}
       </div>
-      <p className="muted">Live figures from your records. Periods are Nepal calendar days ending today; work still waiting (scheduled trips, payments, refunds) is always counted in full.</p>
       <div className="row">{[1, 7, 30].map(value => <Button key={value} variant={days === value ? 'default' : 'outline'} onClick={() => setDays(value)}>{value === 1 ? 'Today' : value + ' days'}</Button>)}</div>
       <ErrorBox error={q.error} />
       {q.isLoading ? (
@@ -428,6 +431,7 @@ export function AdminResource({
     [manual, setManual] = useState(false),
     [opened, setOpened] = useState<string | null>(null),
     [cancelling, setCancelling] = useState<{ id: string; label: string } | null>(null),
+    [seatsFor, setSeatsFor] = useState<{ id: string; title: string } | null>(null),
     [search, setSearch] = useState(''),
     [status, setStatus] = useState(''),
     [notice, setNotice] = useState(''),
@@ -460,7 +464,7 @@ export function AdminResource({
     queryFn: () => api<{ items: Row[]; nextPage: number | null }>(adminApi('') + resource + '?' + filters),
     refetchInterval: 20000,
   });
-  const title = resource.replaceAll('-', ' ');
+  const title = ({ 'payment-qr': 'Payment QR codes', 'seat-layouts': 'Seat layouts' } as Record<string, string>)[resource] ?? resource.replaceAll('-', ' ');
   const searchable = SEARCHABLE.includes(resource),
     statuses = STATUS_FILTERS[resource];
   const columns: Record<string, string[]> = {
@@ -494,7 +498,7 @@ export function AdminResource({
       <p className="eyebrow">ADMINISTRATION</p>
       <div className="spread">
         <div>
-          <h1 style={{ textTransform: 'capitalize' }}>{title}</h1>
+          <h1>{title.charAt(0).toUpperCase() + title.slice(1)}</h1>
           {DESCRIPTIONS[resource] && <p className="muted" style={{ margin: 0 }}>{DESCRIPTIONS[resource]}</p>}
         </div>
         <div className="row">
@@ -601,6 +605,9 @@ export function AdminResource({
       <Sheet open={!!opened} onOpenChange={(o) => !o && setOpened(null)} title="Booking details" description="Customer, seats, payment and everything that happened to this booking.">
         {opened && <BookingDetail id={opened} onChanged={refreshAll} />}
       </Sheet>
+      <Sheet open={!!seatsFor} onOpenChange={(o) => !o && setSeatsFor(null)} title="Seats on this trip" description={seatsFor?.title}>
+        {seatsFor && <StaffSeatMap url={adminApi('trips/' + seatsFor.id + '/seats')} />}
+      </Sheet>
       <Sheet open={!!cancelling} onOpenChange={(o) => !o && setCancelling(null)} title="Cancel trip">
         {cancelling && (
           <TripCancel
@@ -687,6 +694,11 @@ export function AdminResource({
                       </Link>
                     )}
                     {resource === 'trips' && (
+                      <Button variant="outline" onClick={() => setSeatsFor({ id: row.id, title: display(row.route) + ' · ' + new Date(str(row.departure)).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu', dateStyle: 'medium', timeStyle: 'short' }) })}>
+                        <Armchair size={15} /> Seats
+                      </Button>
+                    )}
+                    {resource === 'trips' && (
                       <a className="button outline" href={adminApi('trips/' + row.id + '/manifest')} download>
                         <Download size={15} /> Manifest
                       </a>
@@ -728,7 +740,7 @@ export function AdminResource({
           </table>
         </div>
       )}
-      <div className="pagination">
+      {(page > 1 || !!q.data?.nextPage) && <div className="pagination">
         <Button variant="outline" onClick={() => setPage((p) => p - 1)} disabled={page === 1}>
           Previous
         </Button>
@@ -740,7 +752,7 @@ export function AdminResource({
         >
           Next
         </Button>
-      </div>
+      </div>}
     </>
   );
 }
@@ -942,7 +954,7 @@ export function AuditLogPage() {
           </table>
         </div>
       )}
-      <div className="pagination">
+      {(page > 1 || !!q.data?.nextPage) && <div className="pagination">
         <Button variant="outline" onClick={() => setPage((p) => p - 1)} disabled={page === 1}>
           Previous
         </Button>
@@ -950,7 +962,7 @@ export function AuditLogPage() {
         <Button variant="outline" onClick={() => setPage((p) => p + 1)} disabled={!q.data?.nextPage}>
           Next
         </Button>
-      </div>
+      </div>}
     </>
   );
 }

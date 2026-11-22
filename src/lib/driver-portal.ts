@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { cookies } from 'next/headers';
 import { db } from './db';
+import { tripSeatBoard } from './seat-board';
 import { ApiError, hash } from './security';
 import { hashPassword, verifyPassword } from './password';
 import { remove, save } from './admin';
@@ -832,6 +833,12 @@ export async function ownTrips(driverId: string, tripId: string | undefined, day
     const taken = new Set(t.bookings.flatMap((b) => b.seats.map((seat) => seat.tripSeatId)));
     return { ...t, confirmedPassengers: t.bookings.reduce((n, b) => n + b.seats.length, 0), remainingSeats: t.seats.length - taken.size };
   });
+}
+
+/** The seat map of one of the driver's own trips, with the passenger on each seat. */
+export async function ownTripSeatBoard(driverId: string, tripId: string) {
+  await ownAssignment(driverId, tripId);
+  return tripSeatBoard(tripId, null);
 }
 
 /** Segment-aware availability allows a driver to see actual inventory at every route leg. */

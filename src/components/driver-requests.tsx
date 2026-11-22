@@ -258,7 +258,7 @@ export function DriverRequests() {
               </article>
             );
           })}
-          {!q.data?.items.length && <Empty text="Nothing here" />}
+          {!q.data?.items.length && <Empty text="Nothing here" detail="Changes drivers make to their vehicles, routes, fares and payment accounts appear here." />}
         </div>
       )}
     </>

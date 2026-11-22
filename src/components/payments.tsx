@@ -300,19 +300,17 @@ export function Payments() {
       {!q.isLoading && !q.data?.items.length && (
         <div className="card">{search || status ? 'No payments match this view.' : 'No payment records yet.'}</div>
       )}
-      <div className="pagination">
-        <Button variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
-          Previous
-        </Button>
-        <span>Page {page}</span>
-        <Button
-          variant="outline"
-          disabled={!q.data?.nextPage}
-          onClick={() => setPage((p) => p + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      {(page > 1 || !!q.data?.nextPage) && (
+        <div className="pagination">
+          <Button variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+            Previous
+          </Button>
+          <span>Page {page}</span>
+          <Button variant="outline" disabled={!q.data?.nextPage} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
       <Sheet
         open={!!selected}
         onOpenChange={(o) => {

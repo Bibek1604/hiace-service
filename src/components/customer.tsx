@@ -24,7 +24,7 @@ import { useSite } from './site-context';
 import { Button } from './ui/button';
 import { money, nepalTime, travelHours } from '@/lib/utils';
 import type { BookingView, TripView } from '@/lib/types';
-import { MAX_ROWS } from '@/lib/seat-layout';
+import { PUBLIC_SEAT_WORD, seatTracks } from './seat-board';
 import { saveImage } from '@/lib/image-client';
 import { CopyTripLink } from './share-link';
 const dateLabel = (d: string) =>
@@ -260,32 +260,32 @@ export function TripResults({ filters = '', home = false, emptyText }: { filters
     </>
   );
 }
-/** One deck of the seat map, laid out from the seats' real rows and columns. An unused column is an aisle. */
+/** One deck of the seat map, laid out from the seats' real rows and columns. Taken seats say why under the number. */
 function SeatDeck({ seats, chosen, disabled, onToggle }: { seats: TripView['seats']; chosen: string[]; disabled: boolean; onToggle: (id: string) => void }) {
-  const used = new Set(seats.map((s) => s.column)),
-    last = Math.max(...used);
-  // Plain four-across vehicles have no aisle column of their own, so it goes down the middle.
-  const aisle = last === 3 && used.size === 4;
-  const tracks = aisle
-    ? ['minmax(0, 1fr)', 'minmax(0, 1fr)', '22px', 'minmax(0, 1fr)', 'minmax(0, 1fr)']
-    : Array.from({ length: last + 1 }, (_, c) => (used.has(c) ? 'minmax(0, 1fr)' : '22px'));
+  const { columns, place } = seatTracks(seats);
   return (
-    <div className="seat-grid" style={{ gridTemplateColumns: tracks.join(' ') }}>
+    <div className="seat-grid" style={{ gridTemplateColumns: columns }}>
       {[...seats]
         .sort((a, b) => a.row - b.row || a.column - b.column)
-        .map((s) => (
-          <button
-            key={s.id}
-            aria-label={'Seat ' + s.label + ', ' + (chosen.includes(s.id) ? 'selected' : s.state.toLowerCase())}
-            aria-pressed={chosen.includes(s.id)}
-            className={'seat ' + (chosen.includes(s.id) ? 'selected' : s.state.toLowerCase())}
-            style={{ gridColumn: aisle && s.column >= 2 ? s.column + 2 : s.column + 1, gridRow: (s.row % MAX_ROWS) + 1 }}
-            disabled={s.state !== 'AVAILABLE' || disabled}
-            onClick={() => onToggle(s.id)}
-          >
-            {s.label}
-          </button>
-        ))}
+        .map((s) => {
+          const picked = chosen.includes(s.id),
+            word = PUBLIC_SEAT_WORD[s.state];
+          return (
+            <button
+              key={s.id}
+              type="button"
+              aria-label={'Seat ' + s.label + ', ' + (picked ? 'selected' : word?.toLowerCase() ?? 'available')}
+              aria-pressed={picked}
+              className={'seat ' + (picked ? 'selected' : s.state.toLowerCase())}
+              style={place(s)}
+              disabled={s.state !== 'AVAILABLE' || disabled}
+              onClick={() => onToggle(s.id)}
+            >
+              <span className="seat-number">{s.label}</span>
+              {word && <small className="seat-word">{word}</small>}
+            </button>
+          );
+        })}
     </div>
   );
 }
@@ -573,8 +573,8 @@ export function TripDetail({ id, from: firstFrom = '', to: firstTo = '' }: { id:
           {[
             ['Available', '#6bbf92'],
             ['Selected', '#2563eb'],
-            ['Held', '#e5c65b'],
-            ['Paid', '#de7f76'],
+            ['On hold', '#e5c65b'],
+            ['Booked', '#de7f76'],
             ['Blocked', '#bcc5d0'],
           ].map(([name, color]) => (
             <span key={name}>

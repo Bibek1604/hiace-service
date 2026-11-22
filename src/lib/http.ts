@@ -8,6 +8,7 @@ import { queueTicketEmail } from './booking-email';
 import { emailConfigured, sendEmail } from './mailer';
 import { signTicket, ticketSummary, verifyTicket } from './tickets';
 import { tripManifest } from './manifest';
+import { tripSeatBoard } from './seat-board';
 import { cancelBooking, cancelTrip, updateRefund } from './cancellations';
 import { randomUUID, randomInt } from 'node:crypto';
 import { login } from './auth';
@@ -54,6 +55,7 @@ import {
   ownSchedules,
   ownTrips,
   ownTripAvailability,
+  ownTripSeatBoard,
   reviewOwnPayment,
   setOwnSeatBlocked,
   reviewSubmission,
@@ -622,6 +624,7 @@ export async function handle(req: Request, path: string[]) {
         void dispatchNotifications().catch(() => undefined);
         return json(result);
       }
+      if (resource === 'trips' && path[2] && path[3] === 'seats' && method === 'GET') return json(await tripSeatBoard(path[2], null));
       if (resource === 'trips' && path[2] && path[3] === 'manifest' && method === 'GET') {
         const m = await tripManifest(path[2], null);
         await db.auditLog.create({
@@ -887,6 +890,8 @@ export async function handle(req: Request, path: string[]) {
         return json(await updateOwnTrip(driver.id, path[2], await body(req)));
       if (path[1] === 'trips' && path[2] && path[3] === 'availability' && method === 'GET')
         return json(await ownTripAvailability(driver.id, path[2]));
+      if (path[1] === 'trips' && path[2] && path[3] === 'seats' && method === 'GET')
+        return json(await ownTripSeatBoard(driver.id, path[2]));
       if (path[1] === 'trip-seats' && path[2] && method === 'PATCH')
         return json(await setOwnSeatBlocked(driver.id, path[2], await body(req)));
       if (path[1] === 'bookings' && path[2] && path[3] === 'cancel' && method === 'POST') {

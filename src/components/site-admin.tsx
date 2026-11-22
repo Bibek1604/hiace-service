@@ -93,9 +93,12 @@ export function SiteContentAdmin() {
     }
   }
   return (
-    <main className="stack" style={{ padding: 24, maxWidth: 860 }}>
-      <h1 className="display">Website content</h1>
-      <p className="muted">Everything visitors read or see on the public site. Changes appear on save.</p>
+    <div className="stack" style={{ maxWidth: 860 }}>
+      <div>
+        <p className="eyebrow">PUBLIC WEBSITE</p>
+        <h1>Website content</h1>
+        <p className="muted" style={{ margin: 0 }}>Everything visitors read or see on the public site. Changes appear on save.</p>
+      </div>
 
       <section className="card stack">
         <h2>Brand</h2>
@@ -224,6 +227,6 @@ export function SiteContentAdmin() {
       <Button onClick={save} disabled={pending}>
         <Save size={16} /> {pending ? 'Saving…' : 'Save website content'}
       </Button>
-    </main>
+    </div>
   );
 }

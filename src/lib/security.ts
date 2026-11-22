@@ -57,10 +57,24 @@ export async function guestCookie(id: string, access: string) {
     maxAge: 86400 * 90,
   });
 }
+/**
+ * Blocks cross-site form posts and scripts (CSRF). A write is allowed when the browser says it came from
+ * APP_ORIGIN, or from the same address it was sent to: the site also answers on Vercel deployment links and
+ * on a computer's network address, and those pages must work too. Another website cannot pass this check,
+ * because browsers set Origin themselves and the Host is always this site's own address.
+ */
 export function originGuard(request: Request) {
+  const origin = request.headers.get('origin');
+  let from: URL | null = null;
+  try {
+    from = origin ? new URL(origin) : null;
+  } catch {}
   const expected = process.env.APP_ORIGIN;
-  if (!expected || request.headers.get('origin') !== new URL(expected).origin)
-    throw new ApiError(403, 'Invalid request origin.');
+  const host = request.headers.get('host');
+  const ok =
+    !!from &&
+    ((!!expected && from.origin === new URL(expected).origin) || (!!host && from.host === host.toLowerCase()));
+  if (!ok) throw new ApiError(403, 'This page is out of date or was opened from another site. Please refresh the page and try again.');
 }
 /** Request throttling is opt-in (RATE_LIMITS=on). By default repeated attempts are never blocked. */
 export const rateLimitsEnabled = () => process.env.RATE_LIMITS === "on";

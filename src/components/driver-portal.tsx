@@ -459,7 +459,7 @@ export function DriverVehicles() {
             <p>{String(s.payload.registration)}</p>
           </div>
         ))}
-        {!q.data.vehicles.length && !waiting.length && !form && <Empty text="Add your first vehicle" />}
+        {!q.data.vehicles.length && !waiting.length && !form && <Empty text="Add your first vehicle" detail="Use “Add vehicle” to add the vehicle you drive, with its photos and seat plan." />}
       </div>
     </>
   );
@@ -724,7 +724,7 @@ export function DriverRoutes() {
             <p>{money(Number(s.payload.baseFare))}</p>
           </div>
         ))}
-        {!q.data.routes.length && !waiting.length && !form && <Empty text="Add your first route" />}
+        {!q.data.routes.length && !waiting.length && !form && <Empty text="Add your first route" detail="Use “Add route” to add where you drive and the fare you charge." />}
       </div>
     </>
   );
@@ -884,7 +884,7 @@ export function DriverPayment() {
             </div>
           </div>
         ))}
-        {!q.data.qrs.length && !waiting.length && !form && <Empty text="Add your payment account" />}
+        {!q.data.qrs.length && !waiting.length && !form && <Empty text="Add your payment account" detail="Use “Add account” to add the QR code passengers scan to pay you." />}
       </div>
     </>
   );
@@ -1075,7 +1075,7 @@ export function DriverSchedule() {
         <section className="stack">
           <h2>Published schedules</h2>
           {schedules.data?.items.map((schedule) => <article className="card" key={schedule.id}><div className="spread"><div><h3>{schedule.route.origin.name} → {schedule.route.destination.name}</h3><p>{schedule.vehicle.name} · {schedule.vehicle.registration} · {String(Math.floor(schedule.departureMinutes / 60)).padStart(2, '0')}:{String(schedule.departureMinutes % 60).padStart(2, '0')}</p><p className="muted">{schedule.startsOn.slice(0, 10)} to {schedule.endsOn.slice(0, 10)} · {schedule.trips.length} future trips · {schedule.trips.reduce((n, trip) => n + trip.bookings.length, 0)} active bookings</p></div><Badge status={schedule.status} /></div><div className="row"><Button variant="outline" disabled={busy || schedule.status !== 'PUBLISHED'} onClick={() => controlSchedule(schedule.id, 'pause')}>Pause</Button><Button variant="outline" disabled={busy || schedule.status !== 'PAUSED'} onClick={() => controlSchedule(schedule.id, 'resume')}>Resume</Button><Button variant="outline" disabled={busy || ['CANCELLED', 'COMPLETED'].includes(schedule.status)} onClick={() => controlSchedule(schedule.id, 'extend')}>Extend</Button><Button variant="destructive" disabled={busy || ['CANCELLED', 'COMPLETED'].includes(schedule.status)} onClick={() => controlSchedule(schedule.id, 'cancel')}>Cancel future</Button></div></article>)}
-          {!schedules.data?.items.length && <Empty text="No long-term schedules yet." />}
+          {!schedules.data?.items.length && <Empty text="No long-term schedules yet" />}
         </section>
         </>}
         {publishMode === 'single' && <>
@@ -1209,7 +1209,7 @@ export function DriverSchedule() {
             </details>
           </div>
         ))}
-        {!upcoming.length && <Empty text="No upcoming trips" />}
+        {!upcoming.length && <Empty text="No upcoming trips" detail="Trips you publish appear here." />}
       </div>
     </>
   );

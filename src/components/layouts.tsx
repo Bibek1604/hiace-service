@@ -73,6 +73,11 @@ export function LayoutsAdmin() {
   });
   return (
     <div className="stack">
+      <div>
+        <p className="eyebrow">ADMINISTRATION</p>
+        <h1>Seat layouts</h1>
+        <p className="muted" style={{ margin: 0 }}>The seat plan of each vehicle type. Publish a version to use it on vehicles.</p>
+      </div>
       <section className="card">
         <h2>New seat layout</h2>
         <form
@@ -136,29 +141,33 @@ export function LayoutsAdmin() {
           <p className="muted">No layouts yet. Pick a template above to get started.</p>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="data-table responsive">
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Type</th>
                   <th>Versions</th>
-                  <th />
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {q.data.items.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.name}</td>
-                    <td>{l.vehicleType}</td>
-                    <td>
-                      {l.versions.map((v) => (
-                        <span key={v.id} style={{ marginRight: 6 }}>
-                          v{v.version} <Badge status={v.status} /> ({v.seatCount})
-                        </span>
-                      ))}
+                    <td data-label="Name">{l.name}</td>
+                    <td data-label="Type">{l.vehicleType}</td>
+                    <td data-label="Versions">
+                      <span className="version-list">
+                        {l.versions.map((v) => (
+                          <span key={v.id}>
+                            v{v.version} <Badge status={v.status} /> {v.seatCount} seats
+                          </span>
+                        ))}
+                      </span>
                     </td>
-                    <td>
-                      <Link href={`/admin/seat-layouts/${l.id}`}>Open</Link>
+                    <td className="row-actions" data-label="Actions">
+                      <Link className="button outline" href={`/admin/seat-layouts/${l.id}`}>
+                        Open
+                      </Link>
                       {l.archived && <Badge status="ARCHIVED" />}
                       {l.versions.every((v) => v.status === 'DRAFT') && (
                         <>

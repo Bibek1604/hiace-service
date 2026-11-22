@@ -1056,3 +1056,164 @@ body:has(.staff-shell) .site-footer {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
   }
 }
+
+/* Passenger seat map: number on top, and for taken seats why (Booked / On hold / Blocked) underneath. */
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 50px;
+  padding: 4px 2px;
+  line-height: 1.15;
+}
+.seat-number {
+  font-size: 13px;
+  font-weight: 700;
+}
+.seat-word {
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Staff seat map: seat number, passenger name and payment status for every seat of the trip. */
+.staff-seat-map {
+  margin: 14px 0;
+}
+.board-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.board-summary .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: -8px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.dot.available { background: #6bbf92; }
+.dot.held { background: #e5c65b; }
+.dot.booked { background: #de7f76; }
+.dot.blocked { background: #bcc5d0; }
+.seat-map.board {
+  max-width: 560px;
+}
+.board-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px 7px;
+  border: 1px solid #9ad5b5;
+  border-bottom-width: 4px;
+  border-radius: 8px 8px 12px 12px;
+  background: #ecfaf2;
+  color: #287148;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+.board-seat > strong {
+  font-size: 13px;
+}
+.board-seat small {
+  font-size: 10px;
+  font-weight: 600;
+}
+.board-seat.held {
+  background: #fff2c3;
+  border-color: #dfc45d;
+  color: #6f5610;
+}
+.board-seat.booked {
+  background: #ffe1df;
+  border-color: #e58e87;
+  color: #8f3a34;
+}
+.board-seat.blocked {
+  background: #e7eaed;
+  border-color: #c7ced7;
+  color: #5a6a7e;
+}
+.board-person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.board-person + .board-person {
+  padding-top: 3px;
+  border-top: 1px dashed currentColor;
+}
+.board-name {
+  font-weight: 700;
+  color: #1f2f44;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board-leg {
+  font-weight: 500;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Phone portal top bar: brand in the brand colour, not green. */
+.staff-topbar .brand {
+  color: var(--navy);
+}
+
+/* Table actions: compact buttons in one tidy row; Delete is a quiet red outline instead of a solid block. */
+.row-actions {
+  gap: 6px;
+}
+.row-actions .button,
+.row-actions > button,
+.row-actions > a.button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 9px;
+  box-shadow: none;
+}
+.row-actions .button.destructive,
+.staff-content .row-actions .button.destructive {
+  background: #fff;
+  color: #b42335;
+  border: 1px solid #efc3c9;
+}
+.row-actions .button.destructive:hover {
+  background: #fdf0f2;
+  border-color: #e39aa4;
+}
+/* On wide screens the actions cell stays a real table cell, so rows line up; its buttons flow left to right. */
+@media (min-width: 768px) {
+  .data-table td.row-actions {
+    display: table-cell;
+    min-width: 160px;
+    vertical-align: middle;
+  }
+  .data-table td.row-actions > * {
+    display: inline-flex;
+    vertical-align: middle;
+    margin: 3px 6px 3px 0;
+  }
+}
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

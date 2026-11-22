@@ -455,7 +455,7 @@ export function StaffShell({
 }
 export function Empty({
   text = 'No records yet.',
-  detail = 'Try another date or route, or check back later.',
+  detail,
   children,
 }: {
   text?: string;
@@ -469,7 +469,7 @@ export function Empty({
         <i />
       </span>
       <h3>{text}</h3>
-      <p>{detail}</p>
+      {detail && <p>{detail}</p>}
       {children && <div className="empty-actions">{children}</div>}
     </div>
   );
