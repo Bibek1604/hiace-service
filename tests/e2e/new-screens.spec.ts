@@ -7,7 +7,6 @@ const shots = process.env.E2E_SHOTS;
 
 async function signIn(page: import('@playwright/test').Page, role: string, email: string, password: string) {
   await page.goto('/staff/sign-in?role=' + role);
-  await page.getByLabel('Workspace').selectOption(role);
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in securely' }).click();

@@ -13,7 +13,8 @@ export function SignIn() {
   const site = useSite();
   const asked = useSearchParams().get('role')?.toUpperCase();
   // Workspace and email are controlled so a wrong password never clears them (React resets form fields after an action).
-  const [role, setRole] = useState(['ADMIN', 'DRIVER'].includes(asked ?? '') ? asked! : 'DRIVER'),
+  const fixed = ['ADMIN', 'DRIVER'].includes(asked ?? '');
+  const [role, setRole] = useState(fixed ? asked! : 'DRIVER'),
     [email, setEmail] = useState('');
   return (
     <main className="auth-page">
@@ -22,7 +23,7 @@ export function SignIn() {
         {site.brand.name}
       </Link>
       <h1 className="display" style={{ marginTop: 30 }}>{role === 'ADMIN' ? 'Admin sign in' : 'Driver sign in'}</h1>
-      <p className="muted">Secure access for administrators and drivers.</p>
+      <p className="muted">{role === 'ADMIN' ? 'Manage routes, drivers, payments and bookings.' : 'See your trips, passengers and payments.'}</p>
       <form
         className="card stack"
         onSubmit={onForm(async (form) => {
@@ -40,13 +41,18 @@ export function SignIn() {
           }
         })}
       >
-        <label>
-          Workspace
-          <select name="role" value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="ADMIN">Admin</option>
-            <option value="DRIVER">Driver</option>
-          </select>
-        </label>
+        {/* A link that already names the role skips the picker; the plain sign-in page still offers it. */}
+        {fixed ? (
+          <input type="hidden" name="role" value={role} />
+        ) : (
+          <label>
+            Workspace
+            <select name="role" value={role} onChange={(e) => setRole(e.target.value)}>
+              <option value="ADMIN">Admin</option>
+              <option value="DRIVER">Driver</option>
+            </select>
+          </label>
+        )}
         <label>
           Email
           <input
@@ -69,7 +75,12 @@ export function SignIn() {
         </Button>
       </form>
       <p className="muted">
-        Drivers receive access from the admin. Customers can book without an account.
+        {role === 'ADMIN' ? (
+          <><Link className="blue" href="/staff/sign-in?role=DRIVER">Driver? Sign in here</Link>.</>
+        ) : (
+          <>Drivers receive access from the admin.</>
+        )}{' '}
+        Passengers don&apos;t need an account: <Link className="blue" href="/search">book a ride</Link>.
       </p>
     </main>
   );

@@ -1217,3 +1217,169 @@ body:has(.staff-shell) .site-footer {
   flex-direction: column;
   gap: 4px;
 }
+
+/*
+ * Compact home hero: headline and search sit side by side on wide screens, so the search is visible without
+ * scrolling. A soft gradient and hill silhouette give depth without the old decorative shapes.
+ */
+.hero.hero-compact {
+  min-height: 0;
+  display: block;
+  background:
+    radial-gradient(120% 140% at 100% 0%, #ffffff1c 0 18%, transparent 46%),
+    linear-gradient(125deg, var(--showcase-blue-deep) 0%, var(--showcase-blue) 55%, color-mix(in srgb, var(--showcase-blue) 70%, #0ea5e9) 100%);
+}
+.hero-compact .hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(18px, 2.5vw, 36px);
+  align-items: center;
+  padding-top: clamp(22px, 3.4vw, 44px);
+  padding-bottom: clamp(34px, 4.2vw, 56px);
+  margin: 0 auto;
+}
+.hero-compact h1 {
+  font-size: clamp(1.75rem, 1.45rem + 1.5vw, 2.75rem);
+  line-height: 1.12;
+  max-width: 18ch;
+  margin: 12px 0 10px;
+}
+.hero-compact h1 .blue {
+  display: block;
+}
+.hero-compact .hero-copy > p {
+  margin: 0;
+  max-width: 44ch;
+  opacity: 0.92;
+}
+.hero-perks {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+}
+.hero-perks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #ffffff1a;
+  border: 1px solid #ffffff33;
+  color: #fff;
+  font-size: var(--text-caption, 12px);
+  font-weight: 500;
+}
+.hero-perks svg {
+  color: #ffd98a;
+  flex: none;
+}
+.hero-compact .hero-search {
+  position: relative;
+  z-index: 1;
+  padding: clamp(16px, 2vw, 24px);
+  box-shadow: 0 18px 44px #0b26482e;
+}
+.hero-compact .hero-search p {
+  max-width: none;
+  color: var(--muted);
+}
+.hero-compact .hero-search .eyebrow {
+  color: var(--blue);
+  margin: 0 0 4px;
+}
+.hero-compact .hero-search h2 {
+  margin-bottom: 14px;
+}
+.hero-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(40px, 7vw, 96px);
+  pointer-events: none;
+}
+/* Featured photos, when the admin adds some, sit in a row above today's rides instead of crowding the hero. */
+main.container > .hero-photos {
+  position: static;
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 4px 2px 18px;
+  margin-top: 8px;
+}
+main.container > .hero-photos figure {
+  transform: none;
+  flex: none;
+}
+@media screen and (min-width: 1100px) {
+  .hero-compact .hero-inner {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  }
+  /* The card is half the width here, so from/to share a row and date + button share the next. */
+  .hero-compact .search-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media screen and (max-width: 760px) {
+  .hero-compact .hero-inner {
+    padding-top: 20px;
+    padding-bottom: 28px;
+  }
+  .hero-compact .hero-copy > p {
+    font-size: 14px;
+  }
+  .hero-perks {
+    margin-top: 14px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Fade the last chip so it reads as a row you can swipe, not a cut-off. */
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    padding-right: 24px;
+  }
+  .hero-perks li {
+    flex: none;
+  }
+  .hero-compact .hero-search {
+    margin-top: 2px;
+  }
+}
+
+/* Staff sign-in is one quiet link: passengers rarely need it. The app heading sits above its install button. */
+.site-footer .footer-staff {
+  margin-top: 14px;
+  font-size: var(--text-caption, 12px);
+  opacity: 0.75;
+}
+.site-footer .install-app {
+  display: block;
+}
+.site-footer h4 + .install-app {
+  margin-top: 4px;
+}
+.site-footer a + h4 {
+  margin-top: 16px;
+}
+
+/* Policy pages: comfortable reading width and spacing. */
+.policy-page {
+  padding-block: clamp(24px, 4vw, 48px);
+  line-height: 1.65;
+}
+.policy-page h2 {
+  margin: 28px 0 8px;
+  font-size: var(--text-h3, 18px);
+}
+.policy-page ul {
+  padding-left: 20px;
+}
+.policy-page li + li {
+  margin-top: 6px;
+}
+.policy-page a {
+  color: var(--blue);
+}

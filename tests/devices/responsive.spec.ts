@@ -109,7 +109,7 @@ test('the highlighted hero line is readable', async ({ page }) => {
 test('footer links stay on separate lines', async ({ page }) => {
   await page.goto('/');
   const find = await page.locator('.site-footer').getByRole('link', { name: 'Find a ride' }).boundingBox();
-  const track = await page.locator('.site-footer').getByRole('link', { name: 'Track booking' }).boundingBox();
+  const track = await page.locator('.site-footer').getByRole('link', { name: 'My booking' }).boundingBox();
   expect(track!.y).toBeGreaterThanOrEqual(find!.y + find!.height - 1);
 });
 

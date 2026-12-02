@@ -11,7 +11,7 @@ export default async function NotFound() {
           {copy.nav.findRide}
         </Link>
         <Link href="/track-booking" className="button outline">
-          {copy.nav.track}
+          {copy.nav.myBooking}
         </Link>
       </Empty>
     </main>

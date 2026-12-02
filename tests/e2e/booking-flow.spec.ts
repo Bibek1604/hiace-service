@@ -47,7 +47,6 @@ test('the admin signs in, sees the records, and deletes a spare vehicle from the
   expect(spare.status).toBe(201);
   const admin = adminCredentials();
   await page.goto('/staff/sign-in?role=ADMIN');
-  await page.getByLabel('Workspace').selectOption('ADMIN');
   await page.getByLabel('Email', { exact: true }).fill(admin.email);
   await page.getByLabel('Password', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Sign in securely' }).click();

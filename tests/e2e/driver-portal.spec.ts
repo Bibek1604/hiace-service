@@ -7,7 +7,6 @@ const driverEmail = process.env.E2E_DRIVER_EMAIL || process.env.DRIVER_EMAIL || 
 
 async function signIn(page: Page, role: string, email: string, password: string) {
   await page.goto('/staff/sign-in?role=' + role);
-  await page.getByLabel('Workspace').selectOption(role);
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();

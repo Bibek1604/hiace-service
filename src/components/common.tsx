@@ -205,7 +205,7 @@ function useHydratedPathname() {
   useEffect(() => setPath(pathname), [pathname]);
   return path;
 }
-/** The admin-uploaded logo, or the built-in Yatru Booking mark. Decorative: the brand name sits next to it. */
+/** The admin-uploaded logo, or the built-in Yatru Booking mark. Decorative (alt=""): the brand name always sits next to it, so naming it again would make screen readers say it twice. */
 export function Logo({ site, size }: { site: SiteContent; size?: number }) {
   return <img src={site.brand.logo || '/logo.svg'} alt="" className="brand-logo" width={size ?? 44} height={size ?? 44} style={size ? { width: size, height: size } : undefined} />;
 }
@@ -226,7 +226,7 @@ export function Header({ site }: { site: SiteContent }) {
           <Link href="/search">{site.copy.nav.findRide}</Link>
           <Link href="/track-booking" className="track-link">
             <Ticket size={17} />
-            {site.copy.nav.track}
+            {site.copy.nav.myBooking}
           </Link>
           <InstallApp />
         </nav>
@@ -269,7 +269,7 @@ export function Footer({ site }: { site: SiteContent }) {
         <div>
           <h4>{t.footerTravel}</h4>
           <Link href="/search">{t.findRide}</Link>
-          <Link href="/track-booking">{t.track}</Link>
+          <Link href="/track-booking">{t.myBooking}</Link>
           {f.links.map((l) => (
             <a key={l.label + l.href} href={l.href}>
               {l.label}
@@ -285,22 +285,15 @@ export function Footer({ site }: { site: SiteContent }) {
           </div>
         )}
         <div>
-          <h4>{t.footerApp}</h4>
-          <InstallApp />
-          {t.footerStaff && (t.staffSignIn || t.adminSignIn) && (
-            <>
-              <h4 style={{ marginTop: 16 }}>{t.footerStaff}</h4>
-              {t.staffSignIn && (
-                <Link className="footer-btn" href="/staff/sign-in?role=DRIVER">
-                  <ShieldCheck size={15} /> {t.staffSignIn}
-                </Link>
-              )}
-              {t.adminSignIn && (
-                <Link className="footer-btn solid" href="/staff/sign-in?role=ADMIN">
-                  <ShieldCheck size={15} /> {t.adminSignIn}
-                </Link>
-              )}
-            </>
+          <h4>{t.footerHelp}</h4>
+          <Link href="/refund-policy">Cancellation &amp; refunds</Link>
+          <Link href="/terms">Terms of use</Link>
+          <Link href="/privacy">Privacy</Link>
+          <InstallApp heading={t.footerApp} />
+          {t.footerStaff && (
+            <Link className="footer-staff" href="/staff/sign-in">
+              {t.footerStaff}
+            </Link>
           )}
         </div>
       </div>

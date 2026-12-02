@@ -67,7 +67,8 @@ export function PwaRegister() {
  * "Install app" button. Chrome/Edge/Android offer a real install prompt; iPhone Safari has none, so it
  * shows the Add to Home Screen steps. Hidden once the app is installed or already running standalone.
  */
-export function InstallApp({ className = '' }: { className?: string }) {
+/** The install button, or nothing when this browser cannot install the site. A heading, if given, is shown only with the button. */
+export function InstallApp({ className = '', heading }: { className?: string; heading?: string }) {
   const [evt, setEvt] = useState<InstallEvent | null>(null),
     [ios, setIos] = useState(false),
     [hint, setHint] = useState(false),
@@ -94,6 +95,8 @@ export function InstallApp({ className = '' }: { className?: string }) {
   }, []);
   if (installed || (!evt && !ios)) return null;
   return (
+    <>
+    {heading && <h4>{heading}</h4>}
     <span className={'install-app ' + className}>
       <button
         type="button"
@@ -114,5 +117,6 @@ export function InstallApp({ className = '' }: { className?: string }) {
         </span>
       )}
     </span>
+    </>
   );
 }

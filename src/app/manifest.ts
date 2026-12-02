@@ -24,7 +24,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     ],
     shortcuts: [
       { name: copy.nav.findRide || 'Search', url: '/search' },
-      { name: copy.nav.track || 'Track', url: '/track-booking' },
+      { name: copy.nav.myBooking || 'My booking', url: '/track-booking' },
     ],
   };
 }

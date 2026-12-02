@@ -10,7 +10,7 @@ function sectionFor(pathname: string) {
   if (pathname.startsWith('/driver'))
     return { detail: 'This driver page couldn’t load. Your trips and bookings are safe. Please try again.', home: '/driver', label: 'Driver home' };
   if (pathname.startsWith('/booking') || pathname.startsWith('/track-booking'))
-    return { detail: 'Your booking page couldn’t load. Your booking and payment are safe. Please try again.', home: '/track-booking', label: 'Track booking' };
+    return { detail: 'Your booking page couldn’t load. Your booking and payment are safe. Please try again.', home: '/track-booking', label: 'My booking' };
   if (pathname.startsWith('/search') || pathname.startsWith('/trips'))
     return { detail: 'We couldn’t load the rides just now. No booking was changed. Please try again.', home: '/', label: 'Back home' };
   if (pathname.startsWith('/staff'))

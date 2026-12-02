@@ -35,6 +35,6 @@ test('every public text label has a default and stored edits merge over the defa
   assert.equal(edited.copy.search.title, 'Ghumna jaau');
   assert.equal(edited.copy.search.eyebrow, COPY.search.eyebrow[0], 'untouched labels keep their default');
   assert.ok(!('unknown' in edited.copy), 'unknown groups are dropped');
-  assert.equal(parseSiteContent({ copy: { nav: { staffSignIn: '' } } }).copy.nav.staffSignIn, '', 'empty is kept so links can be hidden');
+  assert.equal(parseSiteContent({ copy: { nav: { footerStaff: '' } } }).copy.nav.footerStaff, '', 'empty is kept so links can be hidden');
   assert.throws(() => siteContentSchema.parse({ copy: { nav: { home: 'x'.repeat(401) } } }));
 });
