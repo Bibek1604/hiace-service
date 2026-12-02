@@ -569,6 +569,9 @@ export async function list(resource: string, page: number, scope: Scope = null, 
         where: {
           ...t,
           status: pick(BOOKING_STATUSES, filters.status),
+          // Refund filters, used by the dashboard tiles: open refunds and refunds already paid.
+          ...(filters.status === 'REFUND_OPEN' ? { cancellation: { refundStatus: { in: ['REVIEW_REQUIRED', 'PENDING', 'APPROVED'] } } } : {}),
+          ...(filters.status === 'REFUND_PAID' ? { cancellation: { refundStatus: 'COMPLETED' } } : {}),
           ...(q ? { OR: [{ reference: like(q) }, { customer: { name: like(q) } }, { customer: { phone: { contains: q } } }] } : {}),
         },
         orderBy: { createdAt: 'desc' },

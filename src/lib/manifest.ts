@@ -132,3 +132,79 @@ export async function vehicleBookingsExport(vehicleId: string, fromDate: string,
     seats,
   };
 }
+
+const SEAT_CLAIMING = ['HELD', 'PAYMENT_REVIEW', 'CONFIRMED', 'PAYMENT_RECONCILIATION_REQUIRED'];
+
+/**
+ * One vehicle's shifts on one Nepal calendar day, each with its seat counts and bookings, plus how many
+ * shifts the vehicle has on each of the surrounding days so the admin can jump straight to a busy day.
+ */
+export async function vehicleShifts(vehicleId: string, date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new ApiError(400, 'Choose a date.');
+  const start = new Date(Date.parse(date + 'T00:00:00+05:45'));
+  if (Number.isNaN(start.getTime())) throw new ApiError(400, 'Choose a valid date.');
+  const end = new Date(start.getTime() + 86400000);
+  const vehicle = await db.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: { id: true, name: true, registration: true, type: true, active: true, _count: { select: { seats: true } } },
+  });
+  if (!vehicle) throw new ApiError(404, 'Vehicle not found.');
+  const trips = await db.trip.findMany({
+    where: { vehicleId, departure: { gte: start, lt: end } },
+    orderBy: { departure: 'asc' },
+    include: {
+      route: { include: { origin: true, destination: true } },
+      assignments: { where: { endedAt: null }, select: { driver: { select: { name: true, mobile: true } } } },
+      bookings: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true, reference: true, status: true, amount: true,
+          payment: { select: { status: true } },
+          passengers: { select: { name: true, phone: true, seatLabel: true, boardingPoint: true, destination: true } },
+        },
+      },
+    },
+  });
+  // Shift counts for a week either side, in Nepal days.
+  const windowStart = new Date(start.getTime() - 7 * 86400000),
+    windowEnd = new Date(start.getTime() + 8 * 86400000);
+  const nearby = await db.trip.findMany({
+    where: { vehicleId, departure: { gte: windowStart, lt: windowEnd } },
+    select: { departure: true },
+  });
+  const perDay: Record<string, number> = {};
+  for (const t of nearby) perDay[nepalDateString(t.departure)] = (perDay[nepalDateString(t.departure)] ?? 0) + 1;
+  return {
+    date,
+    vehicle: { ...vehicle, seats: vehicle._count.seats },
+    perDay,
+    shifts: trips.map((t) => {
+      const claiming = t.bookings.filter((b) => SEAT_CLAIMING.includes(b.status));
+      const seatsOf = (states: string[]) => claiming.filter((b) => states.includes(b.status)).reduce((n, b) => n + b.passengers.length, 0);
+      const driver = t.assignments[0]?.driver ?? null;
+      return {
+        id: t.id,
+        departure: t.departure,
+        arrival: t.arrival,
+        status: t.status,
+        fare: t.fare,
+        route: t.route.origin.name + ' → ' + t.route.destination.name,
+        driver,
+        booked: seatsOf(['CONFIRMED']),
+        pending: seatsOf(['HELD', 'PAYMENT_REVIEW', 'PAYMENT_RECONCILIATION_REQUIRED']),
+        bookings: t.bookings.map((b) => ({
+          id: b.id,
+          reference: b.reference,
+          status: b.status,
+          paymentStatus: b.payment?.status ?? 'UNPAID',
+          amount: b.amount,
+          name: b.passengers[0]?.name ?? '',
+          phone: b.passengers[0]?.phone ?? '',
+          from: b.passengers[0]?.boardingPoint ?? '',
+          to: b.passengers[0]?.destination ?? '',
+          seats: b.passengers.map((p) => p.seatLabel).sort(seatOrder),
+        })),
+      };
+    }),
+  };
+}

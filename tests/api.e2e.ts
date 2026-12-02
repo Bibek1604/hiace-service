@@ -491,6 +491,15 @@ test('booking search and details, manifest download, ticket checks by the admin,
   assert.ok(fleet.data.includes(tripId) && fleet.data.includes('"VERIFIED"'), 'trip and payment state');
   assert.ok(!fleet.data.includes('eyJ'), 'no tokens');
   assert.equal((await admin.call<string>('GET', `/api/admin/vehicle-export/${scenario.vehicleId}?from=2026-01-01&to=2026-12-31`)).status, 400, 'range is capped');
+  const day = await admin.get<{ shifts: { id: string; booked: number; bookings: { reference: string; seats: string[]; name: string }[] }[]; perDay: Record<string, number> }>(
+    `/api/admin/vehicle-shifts/${scenario.vehicleId}?date=${npDate(scenario.departure)}`,
+  );
+  assert.equal(day.status, 200, JSON.stringify(day.data));
+  const shift = day.data.shifts.find((t) => t.id === tripId);
+  assert.ok(shift && shift.booked >= 1, 'the shift counts its confirmed seats');
+  assert.ok(shift!.bookings.some((b) => b.reference === booking.reference && b.seats.length > 0), 'bookings list their seats');
+  assert.ok((day.data.perDay[npDate(scenario.departure)] ?? 0) >= 1, 'days around carry shift counts');
+  assert.equal((await admin.get(`/api/admin/vehicle-shifts/${scenario.vehicleId}?date=nope`)).status, 400);
   assert.equal((await admin.call<string>('GET', `/api/admin/vehicle-export/${scenario.vehicleId}?from=bad&to=2026-01-02`)).status, 400);
 
   const checked = await admin.post<{ reference: string; passengers: { name: string; checkIn: string }[] }>('/api/admin/validate-ticket', { ticket: booking.ticket });
@@ -501,6 +510,7 @@ test('booking search and details, manifest download, ticket checks by the admin,
   const drv = await signedInDriver();
   assert.equal((await drv.get(`/api/admin/trips/${tripId}/manifest`)).status, 403);
   assert.equal((await drv.get(`/api/admin/vehicle-export/${scenario.vehicleId}?${range}`)).status, 403);
+  assert.equal((await drv.get(`/api/admin/vehicle-shifts/${scenario.vehicleId}?date=${npDate(scenario.departure)}`)).status, 403);
   assert.equal((await drv.post(`/api/admin/bookings/${booking.id}/cancel`, { reason: 'Not allowed' })).status, 403);
 
   const printable = await admin.get<{ ticket: string; reference: string }>(`/api/admin/bookings/${booking.id}/ticket`);

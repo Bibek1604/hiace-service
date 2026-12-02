@@ -7,7 +7,7 @@ import { getSiteContent, saveSiteContent } from './site-content-db';
 import { queueTicketEmail } from './booking-email';
 import { emailConfigured, sendEmail } from './mailer';
 import { signTicket, ticketSummary, verifyTicket } from './tickets';
-import { tripManifest, vehicleBookingsExport } from './manifest';
+import { tripManifest, vehicleBookingsExport, vehicleShifts } from './manifest';
 import { tripSeatBoard } from './seat-board';
 import { cancelBooking, cancelTrip, updateRefund } from './cancellations';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -805,6 +805,8 @@ export async function handle(req: Request, path: string[]) {
         });
         return json({ id: booking.id, reference: booking.reference }, 201);
       }
+      if (resource === 'vehicle-shifts' && path[2] && method === 'GET')
+        return json(await vehicleShifts(path[2], url.searchParams.get('date') ?? ''));
       if (resource === 'vehicle-export' && path[2] && method === 'GET') {
         const from = url.searchParams.get('from') ?? '',
           to = url.searchParams.get('to') ?? '';

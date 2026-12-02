@@ -339,7 +339,9 @@ export function StaffShell({
   const groups = role === 'admin'
     ? [
         { label: 'Overview', links: ['dashboard'] },
-        { label: 'Operations', links: ['drivers', 'driver-requests', 'vehicles', 'seat-layouts', 'locations', 'routes', 'fares', 'trips', 'bookings', 'payments', 'payment-qr'] },
+        // Daily work first; the setup pages change rarely, so they sit below.
+        { label: 'Daily work', links: ['trips', 'bookings', 'payments', 'vehicles', 'driver-requests'] },
+        { label: 'Fleet & routes', links: ['drivers', 'seat-layouts', 'routes', 'locations', 'fares', 'payment-qr'] },
         { label: 'Reports & settings', links: ['reports', 'audit', 'tickets', 'website', 'settings'] },
       ]
     : [
@@ -347,7 +349,7 @@ export function StaffShell({
         { label: 'Trip management', links: ['schedule', 'trips', 'bookings', 'passengers'] },
         { label: 'Records', links: ['history'] },
       ];
-  const labels: Record<string, string> = { 'seat-layouts': 'seat layouts', 'payment-qr': 'payment accounts', schedule: 'publish route', 'driver-requests': 'driver changes', audit: 'audit log' };
+  const labels: Record<string, string> = { 'seat-layouts': 'seat layouts', 'payment-qr': 'payment accounts', schedule: 'publish route', 'driver-requests': 'driver changes', audit: 'audit log', ...(role === 'admin' ? { vehicles: 'vehicles & shifts' } : {}) };
   const icons: Record<string, React.ComponentType<{ size?: number }>> = {
     dashboard: LayoutDashboard, drivers: Users, 'driver-requests': FileText, locations: Map, audit: History, vehicles: CarFront, 'seat-layouts': LayoutDashboard, routes: Map, fares: WalletCards,
     trips: CalendarClock, bookings: BookOpen, payments: CreditCard, 'payment-qr': CreditCard, reports: BarChart3, tickets: Ticket,

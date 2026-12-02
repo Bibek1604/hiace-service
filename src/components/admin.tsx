@@ -1,8 +1,9 @@
 'use client';
 import { SeatControls } from './seat-controls';
 import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, CheckCircle2, Download, Search, X, Armchair } from 'lucide-react';
+import { Plus, CheckCircle2, Download, Search, X, Armchair, ChevronLeft, ChevronRight } from 'lucide-react';
 import { StaffSeatMap } from './seat-board';
 import { adminApi, api, Badge, ErrorBox, Sheet, Skeleton, StaffLink as Link, onForm } from './common';
 import { BookingDetail, TicketCheck, TripCancel } from './bookings';
@@ -40,21 +41,22 @@ const nepalInput = (s: string) => {
   }).format(new Date(s));
   return parts.replace(' ', 'T');
 };
-const METRICS: [string, string][] = [
-  ['vehicles', 'Vehicles'],
-  ['drivers', 'Drivers'],
-  ['routes', 'Routes'],
-  ['scheduledTrips', 'Scheduled trips'],
-  ['completedTrips', 'Completed trips'],
-  ['cancelledTrips', 'Cancelled trips'],
-  ['bookings', 'Total bookings'],
-  ['confirmed', 'Confirmed bookings'],
-  ['cancelledBookings', 'Cancelled bookings'],
-  ['pending', 'Payments awaiting review'],
-  ['reconciliation', 'Reconciliation cases'],
-  ['openRefunds', 'Open refunds'],
-  ['revenue', 'Verified revenue'],
-  ['refunded', 'Refunds paid'],
+/** Each figure opens the list behind it, already filtered. */
+const METRICS: [string, string, string][] = [
+  ['vehicles', 'Vehicles', '/admin/vehicles'],
+  ['drivers', 'Drivers', '/admin/drivers'],
+  ['routes', 'Routes', '/admin/routes'],
+  ['scheduledTrips', 'Scheduled trips', '/admin/trips?status=SCHEDULED'],
+  ['completedTrips', 'Completed trips', '/admin/trips?status=COMPLETED'],
+  ['cancelledTrips', 'Cancelled trips', '/admin/trips?status=CANCELLED'],
+  ['bookings', 'Total bookings', '/admin/bookings'],
+  ['confirmed', 'Confirmed bookings', '/admin/bookings?status=CONFIRMED'],
+  ['cancelledBookings', 'Cancelled bookings', '/admin/bookings?status=CANCELLED'],
+  ['pending', 'Payments awaiting review', '/admin/payments'],
+  ['reconciliation', 'Reconciliation cases', '/admin/bookings?status=PAYMENT_RECONCILIATION_REQUIRED'],
+  ['openRefunds', 'Open refunds', '/admin/bookings?status=REFUND_OPEN'],
+  ['revenue', 'Verified revenue', '/admin/bookings?status=CONFIRMED'],
+  ['refunded', 'Refunds paid', '/admin/bookings?status=REFUND_PAID'],
 ];
 export function AdminDashboard({ reports = false }: { reports?: boolean }) {
   const [days, setDays] = useState(1);
@@ -94,11 +96,12 @@ export function AdminDashboard({ reports = false }: { reports?: boolean }) {
         <Skeleton />
       ) : q.data ? (
         <div className="stats">
-          {METRICS.map(([k, label]) => (
-            <div className="stat" key={k}>
+          {METRICS.map(([k, label, href]) => (
+            <Link className="stat stat-link" key={k} href={href} aria-label={label + ': open the list'}>
               <span>{label}</span>
               <strong>{k === 'revenue' || k === 'refunded' ? money(q.data[k] ?? 0) : (q.data[k] ?? 0)}</strong>
-            </div>
+              <small className="stat-open">View →</small>
+            </Link>
           ))}
         </div>
       ) : null}
@@ -414,8 +417,17 @@ const SEARCH_HINT: Record<string, string> = {
   routes: 'Origin or destination',
   locations: 'Place name',
 };
+/** Vehicle names in the vehicle, trip and booking lists open that vehicle's hub, on the trip's day. */
+function vehicleLink(resource: string, column: string, row: Row): string | null {
+  const day = (iso: unknown) => (typeof iso === 'string' ? '?date=' + new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' }) : '');
+  if (resource === 'vehicles' && column === 'name') return '/admin/vehicles/' + row.id;
+  if (resource === 'trips' && column === 'vehicle' && row.vehicleId) return '/admin/vehicles/' + str(row.vehicleId) + day(row.departure);
+  const trip = row.trip as { vehicleId?: string; departure?: string } | undefined;
+  if (resource === 'bookings' && column === 'trip' && trip?.vehicleId) return '/admin/vehicles/' + trip.vehicleId + day(trip.departure);
+  return null;
+}
 const STATUS_FILTERS: Record<string, string[]> = {
-  bookings: ['HELD', 'PAYMENT_REVIEW', 'CONFIRMED', 'PAYMENT_RECONCILIATION_REQUIRED', 'CANCELLED', 'REJECTED', 'EXPIRED'],
+  bookings: ['HELD', 'PAYMENT_REVIEW', 'CONFIRMED', 'PAYMENT_RECONCILIATION_REQUIRED', 'CANCELLED', 'REJECTED', 'EXPIRED', 'REFUND_OPEN', 'REFUND_PAID'],
   trips: ['SCHEDULED', 'BOARDING', 'DEPARTED', 'COMPLETED', 'CANCELLED'],
 };
 export function AdminResource({
@@ -425,6 +437,8 @@ export function AdminResource({
   resource: string;
   create?: boolean;
 }) {
+  // Links such as the dashboard tiles open a list already filtered (?status=, ?q=).
+  const params = useSearchParams();
   const [page, setPage] = useState(1),
     [editing, setEditing] = useState<Row | undefined>(),
     [show, setShow] = useState(create),
@@ -432,8 +446,8 @@ export function AdminResource({
     [opened, setOpened] = useState<string | null>(null),
     [cancelling, setCancelling] = useState<{ id: string; label: string } | null>(null),
     [seatsFor, setSeatsFor] = useState<{ id: string; title: string } | null>(null),
-    [search, setSearch] = useState(''),
-    [status, setStatus] = useState(''),
+    [search, setSearch] = useState(() => params.get('q')?.slice(0, 100) ?? ''),
+    [status, setStatus] = useState(() => params.get('status') ?? ''),
     [notice, setNotice] = useState(''),
     [error, setError] = useState<unknown>(null);
   const client = useQueryClient();
@@ -649,6 +663,10 @@ export function AdminResource({
                         })
                       ) : resource === 'routes' && c === 'durationMinutes' ? (
                         travelHours(Number(row[c]))
+                      ) : vehicleLink(resource, c, row) ? (
+                        <Link className="blue" href={vehicleLink(resource, c, row)!}>
+                          {display(row[c])}
+                        </Link>
                       ) : (
                         display(row[c])
                       )}
@@ -684,7 +702,7 @@ export function AdminResource({
                     {resource === 'vehicles' && (
                       <Link className="blue" href={'/admin/vehicles/' + row.id}>
                         {' '}
-                        Profile &amp; export →
+                        Shifts &amp; bookings →
                       </Link>
                     )}
                     {resource === 'routes' && (
@@ -980,111 +998,263 @@ export function TicketCheckPage() {
     </>
   );
 }
+type Shift = {
+  id: string;
+  departure: string;
+  arrival: string;
+  status: string;
+  fare: number;
+  route: string;
+  driver: { name: string; mobile: string } | null;
+  booked: number;
+  pending: number;
+  bookings: { id: string; reference: string; status: string; paymentStatus: string; amount: number; name: string; phone: string; from: string; to: string; seats: string[] }[];
+};
+type ShiftDay = {
+  date: string;
+  vehicle: { id: string; name: string; registration: string; type: string; active: boolean; seats: number };
+  perDay: Record<string, number>;
+  shifts: Shift[];
+};
+const nepalToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
+const shiftDays = (date: string, n: number) => new Date(Date.parse(date + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const npClock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kathmandu', hour: '2-digit', minute: '2-digit', hour12: true });
+
+/**
+ * One place for everything about a vehicle: pick a day, see its shifts, open the seat sheet and the
+ * bookings of any shift, download the manifest, or export a date range. The date lives in the URL
+ * (?date=) so a link or a refresh lands on the same day.
+ */
 export function VehicleProfile({ id }: { id: string }) {
-  type Profile = {
-    id: string;
-    name: string;
-    registration: string;
-    operator: string;
-    type: string;
-    description: string;
-    active: boolean;
-    maintenanceNote: string;
-    amenities: string[];
-    images: { key: string }[];
-    seats: { label: string }[];
-    trips: {
-      id: string;
-      departure: string;
-      arrival: string;
-      status: string;
-      route: { origin: { name: string }; destination: { name: string } };
-      assignments: { endedAt: string | null; driver: { name: string } }[];
-      bookings: { id: string; reference: string; status: string; amount: number }[];
-    }[];
-  };
-  const q = useQuery({
-    queryKey: ['vehicle', id],
-    queryFn: () => api<Profile>(adminApi('vehicle-profile/') + id),
-  });
-  const v = q.data;
-  if (!v)
-    return (
-      <>
-        <ErrorBox error={q.error} />
-        {q.isLoading && <Skeleton />}
-      </>
-    );
+  const router = useRouter(),
+    params = useSearchParams();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : nepalToday();
+  const setDate = (d: string) => router.replace('/admin/vehicles/' + id + '?date=' + d, { scroll: false });
+  const [opened, setOpened] = useState<string | null>(null),
+    [sheetFor, setSheetFor] = useState<string | null>(null);
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ['vehicle-shifts', id, date], queryFn: () => api<ShiftDay>(adminApi('vehicle-shifts/' + id) + '?date=' + date), refetchInterval: 20000 });
+  const d = q.data;
+  const days = Array.from({ length: 11 }, (_, i) => shiftDays(date, i - 3));
+  const today = nepalToday();
   return (
     <>
-      <Link href="/admin/vehicles" className="blue">
-        ← All vehicles
-      </Link>
-      <h1 style={{ marginTop: 20 }}>{v.name}</h1>
-      <p>
-        {v.registration} · {v.type} · {v.operator}
-      </p>
-      <div className="row">
-        {v.images.map((i) => (
-          <img
-            alt={v.name}
-            key={i.key}
-            src={'/api/images/' + i.key}
-            style={{ width: 260, height: 170, objectFit: 'cover', borderRadius: 12 }}
-          />
-        ))}
-      </div>
-      <div className="card">
-        <h2>Vehicle profile</h2>
-        <p>{v.description}</p>
-        <p>
-          Status: {v.active ? 'Operational' : 'Unavailable'} · {v.seats.length} passenger seats
-        </p>
-        <p>Amenities: {v.amenities.join(', ') || 'None listed'}</p>
-        <p>Maintenance: {v.maintenanceNote || 'No maintenance notes'}</p>
-        <h3>Seat layout</h3>
-        <div className="row">
-          {v.seats.map((s) => (
-            <Badge key={s.label} status={s.label} />
-          ))}
-        </div>
-      </div>
-      <VehicleExport id={v.id} />
-      <h2>Trips, drivers, and booking history</h2>
-      <p className="muted">
-        Latest 50 trips. Driver assignment history is preserved for each trip.
-      </p>
-      {v.trips.map((t) => (
-        <div className="card" key={t.id}>
-          <div className="spread">
-            <h3>
-              {t.route.origin.name} → {t.route.destination.name}
-            </h3>
-            <Badge status={t.status} />
-          </div>
-          <p>{new Date(t.departure).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })}</p>
-          <p>
-            Driver assignments:{' '}
-            {t.assignments
-              .map((a) => a.driver.name + (a.endedAt ? ' (previous)' : ' (current)'))
-              .join(', ')}
-          </p>
-          {t.bookings.map((b) => (
-            <p key={b.id}>
-              {b.reference} · <Badge status={b.status} /> · {money(b.amount)}
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link href="/admin/vehicles" className="blue">
+          Vehicles
+        </Link>{' '}
+        <span aria-hidden>›</span> <span>{d ? d.vehicle.name : '…'}</span>
+      </nav>
+      <div className="vehicle-hub-head">
+        <div>
+          <h1>{d?.vehicle.name ?? 'Vehicle'}</h1>
+          {d && (
+            <p className="muted">
+              {d.vehicle.registration} · {d.vehicle.type} · {d.vehicle.seats} seats · {d.vehicle.active ? 'Operational' : 'Unavailable'}
             </p>
+          )}
+        </div>
+        <div className="row">
+          <a className="button outline" href="#vehicle-export">
+            <Download size={15} /> Export
+          </a>
+          {d && (
+            <Link className="button outline" href={'/admin/trips?q=' + encodeURIComponent(d.vehicle.registration)}>
+              All trips
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <div className="card day-picker">
+        <div className="spread">
+          <div className="row" style={{ gap: 8 }}>
+            <Button variant="outline" aria-label="Previous day" onClick={() => setDate(shiftDays(date, -1))}>
+              <ChevronLeft size={16} />
+            </Button>
+            <input type="date" aria-label="Day" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+            <Button variant="outline" aria-label="Next day" onClick={() => setDate(shiftDays(date, 1))}>
+              <ChevronRight size={16} />
+            </Button>
+            {date !== today && (
+              <Button variant="outline" onClick={() => setDate(today)}>
+                Today
+              </Button>
+            )}
+          </div>
+          <strong>{new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })}</strong>
+        </div>
+        <div className="day-strip" role="tablist" aria-label="Days with shifts">
+          {days.map((x) => (
+            <button
+              key={x}
+              type="button"
+              role="tab"
+              aria-selected={x === date}
+              className={'day-chip' + (x === date ? ' active' : '') + (x === today ? ' today' : '')}
+              onClick={() => setDate(x)}
+            >
+              <span>{new Date(x + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short' })}</span>
+              <strong>{Number(x.slice(8))}</strong>
+              <small>{d?.perDay[x] ? d.perDay[x] + (d.perDay[x] === 1 ? ' shift' : ' shifts') : '—'}</small>
+            </button>
           ))}
         </div>
-      ))}
+      </div>
+
+      <ErrorBox error={q.error} />
+      {q.isLoading && <Skeleton />}
+      {d && !d.shifts.length && (
+        <div className="card muted">
+          No shifts for this vehicle on this day. Pick another day above, or{' '}
+          <Link className="blue" href="/admin/trips/new">
+            add a trip
+          </Link>
+          .
+        </div>
+      )}
+      {d?.shifts.map((t) => {
+        const free = Math.max(0, d.vehicle.seats - t.booked - t.pending);
+        const open = sheetFor === t.id;
+        return (
+          <section className="card shift-card" key={t.id}>
+            <div className="spread">
+              <div>
+                <h2 style={{ margin: 0 }}>
+                  {npClock(t.departure)} · {t.route}
+                </h2>
+                <p className="muted" style={{ margin: '4px 0 0' }}>
+                  Arrives {npClock(t.arrival)} · Driver {t.driver ? t.driver.name + (t.driver.mobile ? ' (' + t.driver.mobile + ')' : '') : 'not assigned'} · {money(t.fare)} / seat
+                </p>
+              </div>
+              <Badge status={t.status} />
+            </div>
+            <div className="shift-stats">
+              <span>
+                <strong>{t.booked}</strong> booked
+              </span>
+              <span>
+                <strong>{t.pending}</strong> awaiting payment
+              </span>
+              <span>
+                <strong>{free}</strong> free
+              </span>
+              <span className="shift-bar" aria-hidden>
+                <i style={{ width: (100 * t.booked) / Math.max(1, d.vehicle.seats) + '%' }} />
+                <i className="pending" style={{ width: (100 * t.pending) / Math.max(1, d.vehicle.seats) + '%' }} />
+              </span>
+            </div>
+            <div className="row">
+              <Button variant={open ? 'default' : 'outline'} aria-expanded={open} onClick={() => setSheetFor(open ? null : t.id)}>
+                <Armchair size={15} /> {open ? 'Hide seat sheet' : 'Seat sheet'}
+              </Button>
+              <a className="button outline" href={adminApi('trips/' + t.id + '/manifest')} download>
+                <Download size={15} /> Manifest
+              </a>
+            </div>
+            {open && <StaffSeatMap url={adminApi('trips/' + t.id + '/seats')} />}
+            {t.bookings.length ? (
+              <div className="table-wrap">
+                <table className="data-table responsive">
+                  <thead>
+                    <tr>
+                      <th>Seats</th>
+                      <th>Passenger</th>
+                      <th>Contact</th>
+                      <th>From → To</th>
+                      <th>Booking</th>
+                      <th>Payment</th>
+                      <th>Amount</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.bookings.map((b) => (
+                      <tr key={b.id} className={['CANCELLED', 'REJECTED', 'EXPIRED'].includes(b.status) ? 'row-closed' : undefined}>
+                        <td data-label="Seats">
+                          <strong>{b.seats.join(', ')}</strong>
+                        </td>
+                        <td data-label="Passenger">{b.name}</td>
+                        <td data-label="Contact">
+                          <a className="blue" href={'tel:' + b.phone}>
+                            {b.phone}
+                          </a>
+                        </td>
+                        <td data-label="From → To">
+                          {b.from} → {b.to}
+                        </td>
+                        <td data-label="Booking">
+                          {b.reference} <Badge status={b.status} />
+                        </td>
+                        <td data-label="Payment">
+                          <Badge status={b.paymentStatus} />
+                        </td>
+                        <td data-label="Amount">{money(b.amount)}</td>
+                        <td className="row-actions" data-label="Actions">
+                          <Button variant="outline" onClick={() => setOpened(b.id)}>
+                            Open
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="muted">No bookings on this shift yet.</p>
+            )}
+          </section>
+        );
+      })}
+
+      <div id="vehicle-export">
+        <VehicleExport key={date} id={id} defaultFrom={date.slice(0, 8) + '01'} defaultTo={date} />
+      </div>
+      <VehicleDetails id={id} />
+      <Sheet open={!!opened} onOpenChange={(o) => !o && setOpened(null)} title="Booking details" description="Customer, seats, payment and everything that happened to this booking.">
+        {opened && <BookingDetail id={opened} onChanged={() => void client.invalidateQueries({ queryKey: ['vehicle-shifts', id] })} />}
+      </Sheet>
     </>
   );
 }
 
+/** The vehicle's photos, amenities and seat labels, folded away below the shifts. */
+function VehicleDetails({ id }: { id: string }) {
+  type Profile = { name: string; description: string; maintenanceNote: string; amenities: string[]; images: { key: string }[]; seats: { label: string }[] };
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['vehicle', id], queryFn: () => api<Profile>(adminApi('vehicle-profile/') + id), enabled: open });
+  return (
+    <details className="card" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>
+        <strong>Vehicle details</strong> <span className="muted">photos, amenities, seats and maintenance</span>
+      </summary>
+      {q.isLoading && <Skeleton />}
+      <ErrorBox error={q.error} />
+      {q.data && (
+        <>
+          <div className="row">
+            {q.data.images.map((i) => (
+              <img alt={q.data.name} key={i.key} src={'/api/images/' + i.key} style={{ width: 220, height: 145, objectFit: 'cover', borderRadius: 12 }} />
+            ))}
+          </div>
+          {q.data.description && <p>{q.data.description}</p>}
+          <p>Amenities: {q.data.amenities.join(', ') || 'None listed'}</p>
+          <p>Maintenance: {q.data.maintenanceNote || 'No maintenance notes'}</p>
+          <div className="row">
+            {q.data.seats.map((s) => (
+              <Badge key={s.label} status={s.label} />
+            ))}
+          </div>
+        </>
+      )}
+    </details>
+  );
+}
+
 /** Download every shift of a vehicle in a date range, with each booked seat, passenger and payment state. */
-function VehicleExport({ id }: { id: string }) {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
-  const [from, setFrom] = useState(today.slice(0, 8) + '01'),
-    [to, setTo] = useState(today),
+function VehicleExport({ id, defaultFrom, defaultTo }: { id: string; defaultFrom: string; defaultTo: string }) {
+  const [from, setFrom] = useState(defaultFrom),
+    [to, setTo] = useState(defaultTo),
     [closed, setClosed] = useState(false);
   const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
   const problem = !from || !to ? 'Choose both dates.' : days < 1 ? 'The end date must be on or after the start date.' : days > 93 ? 'Choose at most 93 days.' : '';
@@ -1102,7 +1272,7 @@ function VehicleExport({ id }: { id: string }) {
           To
           <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </label>
-        <label className="row" style={{ gap: 8 }}>
+        <label className="check-label">
           <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} /> Include cancelled, rejected and expired
         </label>
         {problem ? (
