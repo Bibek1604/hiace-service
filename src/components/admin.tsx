@@ -684,7 +684,7 @@ export function AdminResource({
                     {resource === 'vehicles' && (
                       <Link className="blue" href={'/admin/vehicles/' + row.id}>
                         {' '}
-                        Profile →
+                        Profile &amp; export →
                       </Link>
                     )}
                     {resource === 'routes' && (
@@ -1049,6 +1049,7 @@ export function VehicleProfile({ id }: { id: string }) {
           ))}
         </div>
       </div>
+      <VehicleExport id={v.id} />
       <h2>Trips, drivers, and booking history</h2>
       <p className="muted">
         Latest 50 trips. Driver assignment history is preserved for each trip.
@@ -1076,5 +1077,45 @@ export function VehicleProfile({ id }: { id: string }) {
         </div>
       ))}
     </>
+  );
+}
+
+/** Download every shift of a vehicle in a date range, with each booked seat, passenger and payment state. */
+function VehicleExport({ id }: { id: string }) {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
+  const [from, setFrom] = useState(today.slice(0, 8) + '01'),
+    [to, setTo] = useState(today),
+    [closed, setClosed] = useState(false);
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  const problem = !from || !to ? 'Choose both dates.' : days < 1 ? 'The end date must be on or after the start date.' : days > 93 ? 'Choose at most 93 days.' : '';
+  const href = adminApi('vehicle-export/' + id) + '?' + new URLSearchParams({ from, to, ...(closed ? { closed: '1' } : {}) });
+  return (
+    <div className="card">
+      <h2>Export booked seats by shift</h2>
+      <p className="muted">One row per booked seat on every departure of this vehicle: date, shift time, route, driver, seat, passenger, contact, stops, booking and payment status.</p>
+      <div className="row" style={{ alignItems: 'end', flexWrap: 'wrap', gap: 12 }}>
+        <label>
+          From
+          <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label>
+          To
+          <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+        </label>
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} /> Include cancelled, rejected and expired
+        </label>
+        {problem ? (
+          <Button disabled>
+            <Download size={15} /> Export CSV
+          </Button>
+        ) : (
+          <a className="button" href={href} download>
+            <Download size={15} /> Export CSV
+          </a>
+        )}
+      </div>
+      {problem && <p className="muted">{problem}</p>}
+    </div>
   );
 }

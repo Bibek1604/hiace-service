@@ -481,6 +481,18 @@ test('booking search and details, manifest download, ticket checks by the admin,
   assert.ok(csv.data.includes('"Sita Guest"') && csv.data.includes('"BOARDED"') && csv.data.includes('"Walk In"'), 'confirmed passengers with check-in status');
   assert.ok(!csv.data.includes('proof') && !csv.data.includes('eyJ'), 'no payment evidence or tokens');
 
+  // The vehicle export lists every shift in the range with each booked seat, payment state included.
+  const npDate = (iso: string, days = 0) => new Date(Date.parse(iso) + (5 * 60 + 45) * 60000 + days * 86400000).toISOString().slice(0, 10);
+  const range = `from=${npDate(scenario.departure, -1)}&to=${npDate(scenario.departure, 1)}`;
+  const fleet = await admin.call<string>('GET', `/api/admin/vehicle-export/${scenario.vehicleId}?${range}`);
+  assert.equal(fleet.status, 200, fleet.data);
+  assert.match(fleet.headers.get('content-disposition') || '', /^attachment; filename="vehicle-.+-bookings-.+\.csv"$/);
+  assert.ok(fleet.data.includes('"Shift (departure NPT)"') && fleet.data.includes('"Sita Guest"') && fleet.data.includes(booking.reference), 'booked seats per shift');
+  assert.ok(fleet.data.includes(tripId) && fleet.data.includes('"VERIFIED"'), 'trip and payment state');
+  assert.ok(!fleet.data.includes('eyJ'), 'no tokens');
+  assert.equal((await admin.call<string>('GET', `/api/admin/vehicle-export/${scenario.vehicleId}?from=2026-01-01&to=2026-12-31`)).status, 400, 'range is capped');
+  assert.equal((await admin.call<string>('GET', `/api/admin/vehicle-export/${scenario.vehicleId}?from=bad&to=2026-01-02`)).status, 400);
+
   const checked = await admin.post<{ reference: string; passengers: { name: string; checkIn: string }[] }>('/api/admin/validate-ticket', { ticket: booking.ticket });
   assert.equal(checked.status, 200, JSON.stringify(checked.data));
   assert.equal(checked.data.reference, booking.reference);
@@ -488,6 +500,7 @@ test('booking search and details, manifest download, ticket checks by the admin,
   assert.equal((await admin.post('/api/admin/validate-ticket', { ticket: booking.ticket.slice(0, -2) + 'xx' })).status, 400);
   const drv = await signedInDriver();
   assert.equal((await drv.get(`/api/admin/trips/${tripId}/manifest`)).status, 403);
+  assert.equal((await drv.get(`/api/admin/vehicle-export/${scenario.vehicleId}?${range}`)).status, 403);
   assert.equal((await drv.post(`/api/admin/bookings/${booking.id}/cancel`, { reason: 'Not allowed' })).status, 403);
 
   const printable = await admin.get<{ ticket: string; reference: string }>(`/api/admin/bookings/${booking.id}/ticket`);

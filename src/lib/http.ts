@@ -7,7 +7,7 @@ import { getSiteContent, saveSiteContent } from './site-content-db';
 import { queueTicketEmail } from './booking-email';
 import { emailConfigured, sendEmail } from './mailer';
 import { signTicket, ticketSummary, verifyTicket } from './tickets';
-import { tripManifest } from './manifest';
+import { tripManifest, vehicleBookingsExport } from './manifest';
 import { tripSeatBoard } from './seat-board';
 import { cancelBooking, cancelTrip, updateRefund } from './cancellations';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -804,6 +804,22 @@ export async function handle(req: Request, path: string[]) {
           });
         });
         return json({ id: booking.id, reference: booking.reference }, 201);
+      }
+      if (resource === 'vehicle-export' && path[2] && method === 'GET') {
+        const from = url.searchParams.get('from') ?? '',
+          to = url.searchParams.get('to') ?? '';
+        const x = await vehicleBookingsExport(path[2], from, to, url.searchParams.get('closed') === '1');
+        await db.auditLog.create({
+          data: { actorId: admin.id, operatorId: null, action: 'VEHICLE_BOOKINGS_EXPORTED', targetId: path[2], details: { from, to, trips: x.trips, seats: x.seats } },
+        });
+        return new Response(x.body, {
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="' + x.filename + '"',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
       }
       if (resource === 'vehicle-profile' && path[2] && method === 'GET') {
         const v = await db.vehicle.findFirst({
