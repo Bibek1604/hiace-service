@@ -219,10 +219,15 @@ export async function handle(req: Request, path: string[]) {
     key = path.join('/');
   try {
     if (method !== 'GET' && key !== 'jobs/expire') originGuard(req);
-    if (key === 'locations' && method === 'GET')
-      return json(
-        await db.location.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-      );
+    if (key === 'locations' && method === 'GET') {
+      // Each place carries the names of its active pickup and drop-off points, so a search for
+      // "New Bus Park" can suggest the city it is in.
+      const rows = await db.location.findMany({
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, points: { where: { active: true }, select: { name: true } } },
+      });
+      return json(rows.map((l) => ({ id: l.id, name: l.name, points: [...new Set(l.points.map((p) => p.name))] })));
+    }
     if (key === 'health' && method === 'GET') {
       try {
         // A connection-only probe can pass while the deployed database is missing migrations.

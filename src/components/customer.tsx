@@ -3,7 +3,8 @@ import { DownloadTicket, SignedTicket, Clarification } from './booking-tools';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { matchPlaces, type Place } from '@/lib/place-match';
 import {
   BusFront,
   ArrowRight,
@@ -17,6 +18,7 @@ import {
   CheckCircle2,
   Phone,
   Ticket,
+  MapPin,
 } from 'lucide-react';
 import { api, ErrorBox, Skeleton, Badge, Sheet, Empty, Unavailable, onForm } from './common';
 import { NEPAL_MOBILE_PATTERN } from '@/lib/phone';
@@ -42,7 +44,8 @@ export function SearchForm({ initial = {} }: { initial?: Record<string, string> 
   const router = useRouter();
   const locations = useQuery({
     queryKey: ['locations'],
-    queryFn: () => api<{ id: string; name: string }[]>('/api/locations'),
+    queryFn: () => api<Place[]>('/api/locations'),
+    staleTime: 5 * 60000,
   });
   return (
     <>
@@ -56,23 +59,11 @@ export function SearchForm({ initial = {} }: { initial?: Record<string, string> 
       >
         <label className="search-from">
           FROM
-          <input
-            aria-label="From"
-            list="search-locations"
-            value={origin}
-            placeholder={copy.search.from}
-            onChange={(e) => setOrigin(e.target.value)}
-          />
+          <PlaceInput label="From" value={origin} onChange={setOrigin} placeholder={copy.search.from} places={locations.data ?? []} exclude={destination} />
         </label>
         <label className="search-to">
           TO
-          <input
-            aria-label="To"
-            list="search-locations"
-            value={destination}
-            placeholder={copy.search.to}
-            onChange={(e) => setDestination(e.target.value)}
-          />
+          <PlaceInput label="To" value={destination} onChange={setDestination} placeholder={copy.search.to} places={locations.data ?? []} exclude={origin} />
         </label>
         <label>
           TRAVEL DATE
@@ -112,11 +103,84 @@ export function SearchForm({ initial = {} }: { initial?: Record<string, string> 
           );
         })}
       </div>
-      <datalist id="search-locations">
-        {locations.data?.map((location) => <option key={location.id} value={location.name} />)}
-      </datalist>
       <ErrorBox error={locations.error} />
     </>
+  );
+}
+/**
+ * A place field with its own suggestion list: matching cities appear as you type (start of the name,
+ * any word, a pickup point in the city, or a near misspelling). Arrow keys move, Enter picks, Escape
+ * closes. Free text is still allowed, so a stop that is not a listed city can be searched too.
+ */
+function PlaceInput({ label, value, onChange, placeholder, places, exclude }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; places: Place[]; exclude: string }) {
+  const [open, setOpen] = useState(false),
+    [active, setActive] = useState(0);
+  const id = useId(),
+    input = useRef<HTMLInputElement>(null);
+  const hits = matchPlaces(places, value, exclude);
+  // Nothing to offer when the text already is the only match.
+  const shown = open && hits.length > 0 && !(hits.length === 1 && hits[0].name === value && !hits[0].via);
+  const pick = (name: string) => {
+    onChange(name);
+    setOpen(false);
+  };
+  return (
+    <span className="place-field">
+      <input
+        ref={input}
+        role="combobox"
+        aria-label={label}
+        aria-autocomplete="list"
+        aria-expanded={shown}
+        aria-controls={id}
+        aria-activedescendant={shown ? id + '-' + active : undefined}
+        autoComplete="off"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!shown) return setOpen(true);
+            setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length);
+          } else if (e.key === 'Enter' && shown) {
+            e.preventDefault();
+            pick(hits[Math.min(active, hits.length - 1)].name);
+          } else if (e.key === 'Escape') setOpen(false);
+        }}
+      />
+      {shown && (
+        <ul className="place-list" role="listbox" id={id} aria-label={label + ' suggestions'}>
+          {hits.map((h, i) => (
+            <li
+              key={h.name}
+              id={id + '-' + i}
+              role="option"
+              aria-selected={i === active}
+              className={i === active ? 'active' : undefined}
+              // Picking happens before the input loses focus, so the list does not close first.
+              onMouseDown={(e) => {
+                e.preventDefault();
+                pick(h.name);
+              }}
+              onMouseEnter={() => setActive(i)}
+            >
+              <MapPin size={15} aria-hidden />
+              <span>
+                <strong>{h.name}</strong>
+                {h.via && <small>via {h.via}</small>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </span>
   );
 }
 /** Short amenities read as acronyms (AC, TV, USB); longer ones get a capital first letter. */
