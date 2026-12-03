@@ -929,6 +929,17 @@ const nepalDate = (offset = 0) => {
   return d.toLocaleDateString('en-CA');
 };
 
+/** What a trip takes from its route and the driver's account, so the form only asks for route, vehicle and time. */
+function Linked({ route, qr }: { route?: { baseFare: number; durationMinutes: number; origin: { name: string }; destination: { name: string } }; qr?: { label: string; accountName: string } }) {
+  if (!route) return null;
+  return (
+    <p className="muted" style={{ margin: 0 }}>
+      From the route: {money(route.baseFare)} per seat · pickup {route.origin.name} · drop-off {route.destination.name} · about {travelHours(route.durationMinutes)}.{' '}
+      {qr ? <>Payments go to {qr.label} ({qr.accountName}).</> : <>Mark one payment account as the default under Payment accounts.</>}
+    </p>
+  );
+}
+
 export function DriverSchedule() {
   const { apiBase, hrefBase } = useDriverScope();
   const client = useQueryClient();
@@ -964,6 +975,7 @@ export function DriverSchedule() {
     qrs = q.data.qrs.filter((r) => r.active),
     route = routes.find((r) => r.id === routeId);
   const missing = [!vehicles.length && 'a vehicle', !routes.length && 'a route', !qrs.length && 'a payment account'].filter(Boolean);
+  const linkedQr = qrs.find((x) => x.isDefault) ?? (qrs.length === 1 ? qrs[0] : undefined);
   const upcoming = trips.data?.items.filter((t) => t.status === 'SCHEDULED' && new Date(t.departure) > new Date()) ?? [];
   async function cancel(t: OwnTrip) {
     const answer = await ask({
@@ -1050,14 +1062,13 @@ export function DriverSchedule() {
               <div className="grid-2">
                 <label>Route *<select required value={plan.routeId} onChange={(e) => updatePlan(index, { routeId: e.target.value })}><option value="">Choose a route</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.origin.name} → {r.destination.name}</option>)}</select></label>
                 <label>Vehicle *<select required value={plan.vehicleId} onChange={(e) => updatePlan(index, { vehicleId: e.target.value })}><option value="">Choose a vehicle</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.registration}</option>)}</select></label>
-                <label>Payment account *<select required value={plan.paymentQRId} onChange={(e) => updatePlan(index, { paymentQRId: e.target.value })}><option value="">Choose an account</option>{qrs.map((r) => <option key={r.id} value={r.id}>{r.label} · {r.accountName}</option>)}</select></label>
                 <label>Departure time *<input type="time" required value={plan.departureTime} onChange={(e) => updatePlan(index, { departureTime: e.target.value })} /></label>
-                <label>Fare per seat (NPR)<input type="number" min={1} placeholder="Route fare" value={plan.fare} onChange={(e) => updatePlan(index, { fare: e.target.value })} /></label>
               </div>
+              <Linked route={routes.find((r) => r.id === plan.routeId)} qr={linkedQr} />
             </div>
           ))}
           <div className="row"><Button type="button" variant="outline" onClick={() => setPlans((old) => [...old, { routeId: '', vehicleId: '', paymentQRId: '', departureTime: '06:00', fare: '' }])}>Add another route</Button><span className="muted">Preview: {dates > 0 ? dates * plans.length : 0} separate trips, in date order.</span></div>
-          <Button disabled={busy || !dates || plans.some((p) => !p.routeId || !p.vehicleId || !p.paymentQRId)} onClick={async () => { setBusy(true); setError(null); setNotice(''); try { const result = await api<{ created: number }>(apiBase + '/schedules', { method: 'POST', body: JSON.stringify({ startsOn, endsOn, plans: plans.map((p) => ({ ...p, fare: p.fare ? Number(p.fare) : undefined })) }) }); setNotice(`${result.created} trips published across ${dates} days.`); await refreshSchedules(); } catch (e) { setError(e); } finally { setBusy(false); } }}>{busy ? 'Publishing…' : 'Publish schedule'}</Button>
+          <Button disabled={busy || !dates || plans.some((p) => !p.routeId || !p.vehicleId || !p.departureTime)} onClick={async () => { setBusy(true); setError(null); setNotice(''); try { const result = await api<{ created: number }>(apiBase + '/schedules', { method: 'POST', body: JSON.stringify({ startsOn, endsOn, plans: plans.map((p) => ({ routeId: p.routeId, vehicleId: p.vehicleId, departureTime: p.departureTime })) }) }); setNotice(`${result.created} trips published across ${dates} days.`); await refreshSchedules(); } catch (e) { setError(e); } finally { setBusy(false); } }}>{busy ? 'Publishing…' : 'Publish schedule'}</Button>
         </section>
         <section className="stack">
           <h2>Published schedules</h2>
@@ -1080,10 +1091,7 @@ export function DriverSchedule() {
                 body: JSON.stringify({
                   vehicleId: f.get('vehicleId'),
                   routeId,
-                  paymentQRId: f.get('paymentQRId'),
                   departures: departureTimes.filter(Boolean).map((value) => new Date(value + ':00+05:45').toISOString()),
-                  boardingPoint: f.get('boardingPoint'),
-                  dropPoint: f.get('dropPoint'),
                 }),
               });
               form.reset();
@@ -1121,25 +1129,6 @@ export function DriverSchedule() {
                 ))}
               </select>
             </label>
-            <label>
-              Payment account *
-              <select name="paymentQRId" required defaultValue="">
-                <option value="">Choose an account</option>
-                {qrs.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label} · {r.accountName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Pickup place
-              <input name="boardingPoint" maxLength={250} placeholder={route?.origin.name} />
-            </label>
-            <label>
-              Drop-off place
-              <input name="dropPoint" maxLength={250} placeholder={route?.destination.name} />
-            </label>
           </div>
           <div className="stack">
             <div className="spread"><h2>Departure dates and times</h2><Button type="button" variant="outline" onClick={() => setDepartureTimes((times) => [...times, ''])}>Add departure</Button></div>
@@ -1150,11 +1139,7 @@ export function DriverSchedule() {
               </div>
             ))}
           </div>
-          {route && (
-            <p className="muted">
-              Price per seat: {money(route.baseFare)}, from your route. Travel time: {travelHours(route.durationMinutes)}.
-            </p>
-          )}
+          <Linked route={route} qr={linkedQr} />
           <Button disabled={busy}>{busy ? 'Publishing…' : 'Publish selected departures'}</Button>
         </form>
         </>}

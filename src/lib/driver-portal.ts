@@ -313,7 +313,7 @@ const tripInput = z.object({
 const schedulePlan = z.object({
   routeId: z.string().min(1),
   vehicleId: z.string().min(1),
-  paymentQRId: z.string().min(1),
+  paymentQRId: z.string().min(1).optional(),
   departureTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour departure time.'),
   fare: z.coerce.number().int().positive().max(10_000_000).optional(),
   boardingPoint: z.string().trim().max(250).optional(),
@@ -332,6 +332,18 @@ const scheduleControl = z.discriminatedUnion('action', [
 ]);
 
 const activeTripStatuses = ['SCHEDULED', 'BOARDING', 'DEPARTED'] as const;
+
+/**
+ * The payment account a trip uses when none is chosen: the driver's default one, or their only active one.
+ * Publishing asks only for route and vehicle; the rest is already linked to the driver.
+ */
+async function linkedQr(operatorId: string, chosen?: string) {
+  if (chosen) return db.paymentQR.findFirst({ where: { id: chosen, operatorId, active: true } });
+  const qrs = await db.paymentQR.findMany({ where: { operatorId, active: true }, orderBy: [{ isDefault: 'desc' }, { id: 'asc' }], take: 2 });
+  if (qrs[0]?.isDefault || qrs.length === 1) return qrs[0];
+  if (!qrs.length) throw new ApiError(400, 'Add a payment account before publishing trips.');
+  throw new ApiError(400, 'You have more than one payment account. Mark one as the default under Payment accounts.');
+}
 const dateRange = (startsOn: Date, endsOn: Date) => {
   const out: string[] = [];
   for (let cursor = new Date(startsOn.getTime()); cursor <= endsOn; cursor.setUTCDate(cursor.getUTCDate() + 1))
@@ -469,7 +481,7 @@ export async function createOwnSchedules(driverId: string, raw: unknown) {
     const [route, vehicle, qr] = await Promise.all([
       db.route.findFirst({ where: { id: plan.routeId, operatorId: driver.operatorId, active: true }, include: { origin: true, destination: true } }),
       db.vehicle.findFirst({ where: { id: plan.vehicleId, operatorId: driver.operatorId, active: true } }),
-      db.paymentQR.findFirst({ where: { id: plan.paymentQRId, operatorId: driver.operatorId, active: true } }),
+      linkedQr(driver.operatorId, plan.paymentQRId),
     ]);
     if (!route || !vehicle || !qr) throw new ApiError(400, 'Choose active routes, vehicles, and payment accounts that belong to you.');
     const [hours, minutes] = plan.departureTime.split(':').map(Number);
@@ -598,10 +610,8 @@ export async function createOwnTrip(driverId: string, raw: unknown) {
   });
   if (!route) throw new ApiError(404, 'Route not found.');
   if (!route.active) throw new ApiError(400, 'This route is deactivated. Choose an active route.');
-  const qr = t.paymentQRId
-    ? await db.paymentQR.findFirst({ where: { id: t.paymentQRId, operatorId: d.operatorId, active: true } })
-    : await db.paymentQR.findFirst({ where: { operatorId: d.operatorId, active: true, isDefault: true } });
-  if (!qr) throw new ApiError(400, 'Choose an active payment QR or mark one as the default.');
+  const qr = await linkedQr(d.operatorId, t.paymentQRId);
+  if (!qr) throw new ApiError(400, 'That payment account is not active. Choose another under Payment accounts.');
   if ((t.recurringEveryHours && !t.recurringOccurrences) || (!t.recurringEveryHours && t.recurringOccurrences))
     throw new ApiError(400, 'Choose both a repeat interval in hours and a number of departures.');
   if (t.departures && t.recurringEveryHours)
