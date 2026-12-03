@@ -403,7 +403,7 @@ const DESCRIPTIONS: Record<string, string> = {
   locations: 'Cities and stops shared by every driver.',
   routes: 'Origin, destination and the stops in between.',
   fares: 'Fare per vehicle type for each route.',
-  trips: 'Scheduled departures. Download the passenger manifest, or cancel a trip together with its bookings.',
+  trips: 'Scheduled departures. Download the passenger manifest, or cancel a trip together with its bookings. To repeat a trip every day for a week or a month, use Driver tools → Publish route.',
   bookings: 'Online and walk-in bookings. Open one to see its history, print its ticket, cancel it or settle a refund.',
   'payment-qr': 'Bank and wallet accounts customers pay into.',
   settings: 'Seat hold and payment review times.',
@@ -703,6 +703,12 @@ export function AdminResource({
                       <Link className="blue" href={'/admin/vehicles/' + row.id}>
                         {' '}
                         Shifts &amp; bookings →
+                      </Link>
+                    )}
+                    {resource === 'drivers' && (
+                      <Link className="blue" href={'/admin/drivers/' + row.id + '/portal/schedule'}>
+                        {' '}
+                        Driver portal →
                       </Link>
                     )}
                     {resource === 'routes' && (

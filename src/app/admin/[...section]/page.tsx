@@ -6,12 +6,21 @@ import { LayoutEditor, LayoutsAdmin } from '@/components/layouts';
 import { RouteStops } from '@/components/route-stops';
 import { DriverRequests } from '@/components/driver-requests';
 import { SiteContentAdmin } from '@/components/site-admin';
+import { AdminDriverPortal, DriverToolsPicker } from '@/components/admin-driver-portal';
+const DRIVER_SECTIONS = ['schedule', 'trips', 'bookings', 'passengers', 'vehicles', 'routes', 'payment', 'profile', 'history'];
 export default async function Page({ params }: { params: Promise<{ section: string[] }> }) {
   const { section } = await params,
     resource = section[0];
   if (resource === 'dashboard' || resource === 'reports')
     return <AdminDashboard reports={resource === 'reports'} />;
   if (resource === 'driver-requests') return <DriverRequests />;
+  if (resource === 'driver-tools' && !section[1]) return <DriverToolsPicker />;
+  // /admin/drivers/<id>/portal/<section>[/<tripId>]: the driver portal, used by an admin for that driver.
+  if (resource === 'drivers' && section[1] && section[2] === 'portal') {
+    const part = section[3] ?? 'schedule';
+    if (!DRIVER_SECTIONS.includes(part) || section.length > (part === 'trips' ? 5 : 4)) notFound();
+    return <AdminDriverPortal key={section.join('/')} driverId={section[1]} section={part} tripId={section[4]} />;
+  }
   if (resource === 'website') return <SiteContentAdmin />;
   if (resource === 'payments') return <Payments />;
   if (resource === 'tickets') return <TicketCheckPage />;

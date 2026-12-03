@@ -11,6 +11,7 @@ import { tripManifest, vehicleBookingsExport, vehicleShifts } from './manifest';
 import { tripSeatBoard } from './seat-board';
 import { cancelBooking, cancelTrip, updateRefund } from './cancellations';
 import { randomUUID, randomInt } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { login } from './auth';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
@@ -213,7 +214,10 @@ async function assigned(tripId: string, driverId: string) {
   if (!a) throw new ApiError(404, 'Assigned trip not found.');
   return a;
 }
-export async function handle(req: Request, path: string[]) {
+/** Set while an admin uses a driver's tools: the driver API then works for that driver instead of a driver session. */
+const actingDriver = new AsyncLocalStorage<{ id: string; role: 'DRIVER'; name: string }>();
+
+export async function handle(req: Request, path: string[]): Promise<Response> {
   const url = new URL(req.url),
     method = req.method,
     key = path.join('/');
@@ -548,6 +552,20 @@ export async function handle(req: Request, path: string[]) {
       await guestCookie(id, access);
       (await cookies()).delete('otp_' + d.challengeId);
       return json({ id });
+    }
+    if (path[0] === 'admin' && path[1] === 'as-driver' && path[2] && !actingDriver.getStore()) {
+      // An admin can do everything a driver can, for any driver: the driver API runs with that driver as the subject.
+      const admin = await staff('ADMIN');
+      const target = await db.driver.findUnique({ where: { id: path[2] }, select: { id: true, name: true, operatorId: true } });
+      if (!target) throw new ApiError(404, 'Driver not found.');
+      const rest = path.slice(3);
+      if (rest[0] === 'password') throw new ApiError(403, 'Only the driver can change their own password.');
+      const response: Response = await actingDriver.run({ id: target.id, role: 'DRIVER', name: target.name }, () => handle(req, ['driver', ...rest]));
+      if (method !== 'GET' && response.ok)
+        await db.auditLog.create({
+          data: { actorId: admin.id, operatorId: target.operatorId, action: 'ADMIN_ACTED_FOR_DRIVER', targetId: target.id, details: { method, path: '/' + rest.join('/') } },
+        });
+      return response;
     }
     if (path[0] === 'admin') {
       const admin = await staff('ADMIN'),
@@ -885,7 +903,7 @@ export async function handle(req: Request, path: string[]) {
         );
     }
     if (path[0] === 'driver') {
-      const driver = await staff('DRIVER');
+      const driver = actingDriver.getStore() ?? (await staff('DRIVER'));
       if (path[1] === 'dashboard' && method === 'GET')
         return json(await driverDashboard(driver.id, url.searchParams.get('days') || '1'));
       if (path[1] === 'history' && method === 'GET') return json({ items: await driverHistory(driver.id) });

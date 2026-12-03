@@ -529,11 +529,13 @@ export function TripDetail({ id, from: firstFrom = '', to: firstTo = '' }: { id:
           </div>
         </dl>
         <p className="muted">{t.vehicle.description}</p>
-        <div className="row">
-          {t.vehicle.amenities.map((a) => (
-            <Badge key={a} status={a} />
-          ))}
-        </div>
+        {t.vehicle.amenities.length > 0 && (
+          <ul className="trip-tags" aria-label="Amenities" style={{ marginTop: 14 }}>
+            {t.vehicle.amenities.map((a) => (
+              <li key={a}>{amenityLabel(a)}</li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="card stack">
         <h2>Your journey</h2>

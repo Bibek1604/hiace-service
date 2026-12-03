@@ -1,4 +1,5 @@
 'use client';
+import { useDriverScope } from './driver-scope';
 import { TicketCheck } from './bookings';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -46,11 +47,12 @@ type Availability = { stops: { locationId: string; name: string; allowBoarding: 
 const CANCELLABLE = ['HELD', 'PAYMENT_REVIEW', 'CONFIRMED', 'PAYMENT_RECONCILIATION_REQUIRED'];
 const seatsNaturally = <T extends { label: string }>(seats: T[]) => [...seats].sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
 export function DriverTrips() {
+  const { apiBase, hrefBase } = useDriverScope();
   const [days, setDays] = useState(1);
-  const dashboard = useQuery({ queryKey: ['driver-dashboard', days], queryFn: () => api<{ trips: number; upcoming: number; bookings: number; occupiedSeats: number; availableSeats: number; pendingPayments: number; revenue: number }>('/api/driver/dashboard?days=' + days), refetchInterval: 15000 });
+  const dashboard = useQuery({ queryKey: ['driver-dashboard', days], queryFn: () => api<{ trips: number; upcoming: number; bookings: number; occupiedSeats: number; availableSeats: number; pendingPayments: number; revenue: number }>(apiBase + '/dashboard?days=' + days), refetchInterval: 15000 });
   const q = useQuery({
     queryKey: ['driver-trips', days],
-    queryFn: () => api<{ items: DriverTrip[] }>('/api/driver/trips?days=' + days),
+    queryFn: () => api<{ items: DriverTrip[] }>(apiBase + '/trips?days=' + days),
     refetchInterval: 15000,
   });
   return (
@@ -100,7 +102,7 @@ export function DriverTrips() {
                 </div>
               </dl>
               <div className="row">
-                <Link className="button" href={'/driver/trips/' + t.id}>
+                <Link className="button" href={hrefBase + '/trips/' + t.id}>
                   Open passenger manifest →
                 </Link>
                 {t.status === 'SCHEDULED' && (
@@ -119,16 +121,17 @@ export function DriverTrips() {
   );
 }
 export function DriverBookings() {
+  const { apiBase } = useDriverScope();
   const client = useQueryClient();
   const search = useSearchParams();
   const [tripId, setTripId] = useState(() => search.get('tripId') || ''), [status, setStatus] = useState(''), [busy, setBusy] = useState(''), [error, setError] = useState<unknown>(null), [message, setMessage] = useState(''), [manual, setManual] = useState(() => search.get('manual') === '1');
-  const trips = useQuery({ queryKey: ['driver-trips'], queryFn: () => api<{ items: DriverTrip[] }>('/api/driver/trips?days=90'), refetchInterval: 15000 });
+  const trips = useQuery({ queryKey: ['driver-trips'], queryFn: () => api<{ items: DriverTrip[] }>(apiBase + '/trips?days=90'), refetchInterval: 15000 });
   const bookings = useQuery({
     queryKey: ['driver-bookings', tripId, status],
-    queryFn: () => api<BookingRow[]>('/api/driver/bookings?' + new URLSearchParams({ ...(tripId ? { tripId } : {}), ...(status ? { status } : {}) })),
+    queryFn: () => api<BookingRow[]>(apiBase + '/bookings?' + new URLSearchParams({ ...(tripId ? { tripId } : {}), ...(status ? { status } : {}) })),
     refetchInterval: 10000,
   });
-  const availability = useQuery({ queryKey: ['driver-availability', tripId], enabled: !!tripId, queryFn: () => api<Availability>('/api/driver/trips/' + tripId + '/availability'), refetchInterval: 10000 });
+  const availability = useQuery({ queryKey: ['driver-availability', tripId], enabled: !!tripId, queryFn: () => api<Availability>(apiBase + '/trips/' + tripId + '/availability'), refetchInterval: 10000 });
   const { ask, dialog } = useAsk();
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ['driver-bookings'] }), client.invalidateQueries({ queryKey: ['driver-availability'] }), client.invalidateQueries({ queryKey: ['driver-trips'] }), client.invalidateQueries({ queryKey: ['seat-board'] })]);
   async function decide(b: BookingRow, action: 'verify' | 'reject' | 'clarify') {
@@ -154,7 +157,7 @@ export function DriverBookings() {
     if (!answer) return;
     setBusy(b.id); setError(null); setMessage('');
     try {
-      await api('/api/driver/payments/' + b.payment.id, { method: 'POST', body: JSON.stringify({ action, note: answer.note, ...(action === 'verify' ? { verifiedAmount: Number(answer.amount), confirm: true, bankEvidence: answer.evidence, acknowledgeDuplicate: answer.duplicate === 'on' } : {}) }) });
+      await api(apiBase + '/payments/' + b.payment.id, { method: 'POST', body: JSON.stringify({ action, note: answer.note, ...(action === 'verify' ? { verifiedAmount: Number(answer.amount), confirm: true, bankEvidence: answer.evidence, acknowledgeDuplicate: answer.duplicate === 'on' } : {}) }) });
       setMessage(action === 'verify' ? 'Payment verified and seats confirmed.' : action === 'reject' ? 'Booking rejected and reserved seats released.' : 'Clarification request sent.');
       await refresh();
     } catch (e) { setError(e); } finally { setBusy(''); }
@@ -170,7 +173,7 @@ export function DriverBookings() {
     if (!answer) return;
     setBusy(b.id); setError(null); setMessage('');
     try {
-      await api('/api/driver/bookings/' + b.id + '/cancel', { method: 'POST', body: JSON.stringify({ reason: answer.reason }) });
+      await api(apiBase + '/bookings/' + b.id + '/cancel', { method: 'POST', body: JSON.stringify({ reason: answer.reason }) });
       setMessage('Booking ' + b.reference + ' was cancelled and its seats released.');
       await refresh();
     } catch (e) { setError(e); } finally { setBusy(''); }
@@ -185,13 +188,13 @@ export function DriverBookings() {
     if (!answer) return;
     setBusy(seat.id); setError(null); setMessage('');
     try {
-      await api('/api/driver/trip-seats/' + seat.id, { method: 'PATCH', body: JSON.stringify({ blocked: !seat.blocked, note: answer.note }) });
+      await api(apiBase + '/trip-seats/' + seat.id, { method: 'PATCH', body: JSON.stringify({ blocked: !seat.blocked, note: answer.note }) });
       await refresh();
     } catch (e) { setError(e); } finally { setBusy(''); }
   }
   async function control(t: DriverTrip, patch: Record<string, unknown>) {
     setBusy(t.id); setError(null);
-    try { await api('/api/driver/trips/' + t.id, { method: 'PATCH', body: JSON.stringify(patch) }); await client.invalidateQueries({ queryKey: ['driver-trips'] }); }
+    try { await api(apiBase + '/trips/' + t.id, { method: 'PATCH', body: JSON.stringify(patch) }); await client.invalidateQueries({ queryKey: ['driver-trips'] }); }
     catch (e) { setError(e); } finally { setBusy(''); }
   }
   return <>
@@ -200,7 +203,7 @@ export function DriverBookings() {
     {dialog}
     {message && <p className="notice success" role="status">{message}</p>}<ErrorBox error={error || bookings.error || availability.error} />
     <div className="grid-2 card"><label>Trip<select value={tripId} onChange={(e) => setTripId(e.target.value)}><option value="">All assigned trips</option>{trips.data?.items.map(t => <option key={t.id} value={t.id}>{t.route.origin.name} → {t.route.destination.name} · {new Date(t.departure).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })}</option>)}</select></label><label>Booking status<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All statuses</option>{['HELD','PAYMENT_REVIEW','CONFIRMED','REJECTED','CANCELLED','EXPIRED','PAYMENT_RECONCILIATION_REQUIRED'].map(s => <option key={s}>{s}</option>)}</select></label></div>
-    {tripId && <div className="card"><div className="spread"><h2>Live seat availability</h2><Button variant="outline" onClick={() => setManual(v => !v)}>Add offline booking</Button></div><p className="muted">Available seat legs: {availability.data?.seats.reduce((total, seat) => total + seat.legs.filter(leg => leg.state === 'AVAILABLE').length, 0) ?? '…'} · held: {availability.data?.seats.reduce((total, seat) => total + seat.legs.filter(leg => leg.state === 'HELD').length, 0) ?? '…'} · booked: {availability.data?.seats.reduce((total, seat) => total + seat.legs.filter(leg => leg.state === 'BOOKED').length, 0) ?? '…'}</p><p className="muted">{availability.data?.stops.map(s => s.name).join(' → ')}</p><StaffSeatMap url={'/api/driver/trips/' + tripId + '/seats'} /><details><summary>Block or unblock seats on this departure</summary><div className="row">{seatsNaturally(availability.data?.seats ?? []).map(seat => { const sold = seat.legs.some(leg => leg.state === 'BOOKED' || leg.state === 'HELD'); return <Button key={seat.id} variant={seat.blocked ? 'default' : 'outline'} disabled={busy === seat.id || sold} aria-label={'Seat ' + seat.label + (seat.blocked ? ', blocked' : sold ? ', reserved' : '')} onClick={() => toggleSeat(seat)}>{seat.label}{seat.blocked ? ' · blocked' : sold ? ' · reserved' : ''}</Button>; })}</div></details>{manual && <form className="stack" onSubmit={onForm(async (f, form) => { setError(null); setBusy('manual'); try { const paid = f.get('paid') === 'on'; const result = await api<{ reference: string; status: string }>('/api/driver/manual-bookings', { method: 'POST', body: JSON.stringify({ tripId, seats: f.getAll('seats'), name: f.get('name'), phone: f.get('phone'), email: f.get('email') || undefined, fromLocationId: f.get('fromLocationId'), toLocationId: f.get('toLocationId'), paid, ...(paid ? { ...(f.get('amount') ? { amount: Number(f.get('amount')) } : {}), method: f.get('method'), note: f.get('note') } : {}) }) }); form.reset(); setMessage('Offline booking ' + result.reference + ' is ' + result.status.toLowerCase() + '.'); setManual(false); await Promise.all([client.invalidateQueries({ queryKey: ['driver-bookings'] }), client.invalidateQueries({ queryKey: ['driver-availability'] }), client.invalidateQueries({ queryKey: ['driver-trips'] }), client.invalidateQueries({ queryKey: ['seat-board'] })]); } catch (e) { setError(e); } finally { setBusy(''); } })}><h3>Phone / WhatsApp / counter booking</h3><div className="grid-2"><label>Passenger name<input name="name" required minLength={2} /></label><label>Phone<input name="phone" type="tel" required placeholder="98XXXXXXXX" /></label><label>Email (optional)<input name="email" type="email" maxLength={254} /></label><label>Boarding<select name="fromLocationId" required defaultValue=""><option value="" disabled>Choose stop</option>{availability.data?.stops.slice(0, -1).filter(s => s.allowBoarding).map(s => <option key={s.locationId} value={s.locationId}>{s.name}</option>)}</select></label><label>Destination<select name="toLocationId" required defaultValue=""><option value="" disabled>Choose stop</option>{availability.data?.stops.slice(1).filter(s => s.allowDropoff).map(s => <option key={s.locationId} value={s.locationId}>{s.name}</option>)}</select></label><label>Seats<select name="seats" multiple required size={5}>{seatsNaturally(availability.data?.seats ?? []).filter(s => !s.blocked && s.legs.some(leg => leg.state === 'AVAILABLE')).map(s => <option key={s.id} value={s.id}>{s.label}{s.legs.every(leg => leg.state === 'AVAILABLE') ? '' : ' (part of the route)'}</option>)}</select></label><label><input name="paid" type="checkbox" /> Payment received offline</label><label>Amount if paid (blank means the full fare)<input name="amount" type="number" min={1} /></label><label>Method<input name="method" defaultValue="CASH" /></label></div><label>Payment / booking note<textarea name="note" maxLength={1000} /></label><Button disabled={busy === 'manual'}>{busy === 'manual' ? 'Saving…' : 'Create offline booking'}</Button></form>}</div>}
+    {tripId && <div className="card"><div className="spread"><h2>Live seat availability</h2><Button variant="outline" onClick={() => setManual(v => !v)}>Add offline booking</Button></div><p className="muted">Available seat legs: {availability.data?.seats.reduce((total, seat) => total + seat.legs.filter(leg => leg.state === 'AVAILABLE').length, 0) ?? '…'} · held: {availability.data?.seats.reduce((total, seat) => total + seat.legs.filter(leg => leg.state === 'HELD').length, 0) ?? '…'} · booked: {availability.data?.seats.reduce((total, seat) => total + seat.legs.filter(leg => leg.state === 'BOOKED').length, 0) ?? '…'}</p><p className="muted">{availability.data?.stops.map(s => s.name).join(' → ')}</p><StaffSeatMap url={apiBase + '/trips/' + tripId + '/seats'} /><details><summary>Block or unblock seats on this departure</summary><div className="row">{seatsNaturally(availability.data?.seats ?? []).map(seat => { const sold = seat.legs.some(leg => leg.state === 'BOOKED' || leg.state === 'HELD'); return <Button key={seat.id} variant={seat.blocked ? 'default' : 'outline'} disabled={busy === seat.id || sold} aria-label={'Seat ' + seat.label + (seat.blocked ? ', blocked' : sold ? ', reserved' : '')} onClick={() => toggleSeat(seat)}>{seat.label}{seat.blocked ? ' · blocked' : sold ? ' · reserved' : ''}</Button>; })}</div></details>{manual && <form className="stack" onSubmit={onForm(async (f, form) => { setError(null); setBusy('manual'); try { const paid = f.get('paid') === 'on'; const result = await api<{ reference: string; status: string }>(apiBase + '/manual-bookings', { method: 'POST', body: JSON.stringify({ tripId, seats: f.getAll('seats'), name: f.get('name'), phone: f.get('phone'), email: f.get('email') || undefined, fromLocationId: f.get('fromLocationId'), toLocationId: f.get('toLocationId'), paid, ...(paid ? { ...(f.get('amount') ? { amount: Number(f.get('amount')) } : {}), method: f.get('method'), note: f.get('note') } : {}) }) }); form.reset(); setMessage('Offline booking ' + result.reference + ' is ' + result.status.toLowerCase() + '.'); setManual(false); await Promise.all([client.invalidateQueries({ queryKey: ['driver-bookings'] }), client.invalidateQueries({ queryKey: ['driver-availability'] }), client.invalidateQueries({ queryKey: ['driver-trips'] }), client.invalidateQueries({ queryKey: ['seat-board'] })]); } catch (e) { setError(e); } finally { setBusy(''); } })}><h3>Phone / WhatsApp / counter booking</h3><div className="grid-2"><label>Passenger name<input name="name" required minLength={2} /></label><label>Phone<input name="phone" type="tel" required placeholder="98XXXXXXXX" /></label><label>Email (optional)<input name="email" type="email" maxLength={254} /></label><label>Boarding<select name="fromLocationId" required defaultValue=""><option value="" disabled>Choose stop</option>{availability.data?.stops.slice(0, -1).filter(s => s.allowBoarding).map(s => <option key={s.locationId} value={s.locationId}>{s.name}</option>)}</select></label><label>Destination<select name="toLocationId" required defaultValue=""><option value="" disabled>Choose stop</option>{availability.data?.stops.slice(1).filter(s => s.allowDropoff).map(s => <option key={s.locationId} value={s.locationId}>{s.name}</option>)}</select></label><label>Seats<select name="seats" multiple required size={5}>{seatsNaturally(availability.data?.seats ?? []).filter(s => !s.blocked && s.legs.some(leg => leg.state === 'AVAILABLE')).map(s => <option key={s.id} value={s.id}>{s.label}{s.legs.every(leg => leg.state === 'AVAILABLE') ? '' : ' (part of the route)'}</option>)}</select></label><label><input name="paid" type="checkbox" /> Payment received offline</label><label>Amount if paid (blank means the full fare)<input name="amount" type="number" min={1} /></label><label>Method<input name="method" defaultValue="CASH" /></label></div><label>Payment / booking note<textarea name="note" maxLength={1000} /></label><Button disabled={busy === 'manual'}>{busy === 'manual' ? 'Saving…' : 'Create offline booking'}</Button></form>}</div>}
     {/* Bookings waiting for a decision come first; trip controls open by themselves once a trip is chosen. */}
     <details className="card" open={!!tripId} key={tripId ? 'one-trip' : 'all-trips'}><summary>Trip controls: open or close booking, boarding, departure ({trips.data?.items.filter(t => !tripId || t.id === tripId).length ?? 0})</summary><div className="trip-grid">{trips.data?.items.filter(t => !tripId || t.id === tripId).map(t => <div className="card" key={t.id}><div className="spread"><h2>{t.route.origin.name} → {t.route.destination.name}</h2><Badge status={t.status} /></div><p>{t.confirmedPassengers} confirmed · {t.remainingSeats} not confirmed</p><div className="row"><Button variant="outline" disabled={busy === t.id || t.status !== 'SCHEDULED'} onClick={() => control(t, { bookingOpen: !t.bookingOpen })}>{t.bookingOpen ? 'Close booking' : 'Open booking'}</Button><Button variant="outline" disabled={busy === t.id || t.status !== 'SCHEDULED'} onClick={() => control(t, { status: 'BOARDING' })}>Start boarding</Button><Button variant="outline" disabled={busy === t.id || t.status !== 'BOARDING'} onClick={() => control(t, { status: 'DEPARTED', bookingOpen: false })}>Depart</Button><Button variant="outline" disabled={busy === t.id || t.status !== 'DEPARTED'} onClick={() => control(t, { status: 'COMPLETED' })}>Complete trip</Button></div></div>)}</div></details>
     {bookings.isLoading ? <Skeleton /> : <div className="stack">{bookings.data?.map(b => <article className="card" key={b.id}><div className="spread"><div><small className="muted">{b.reference} · {new Date(b.createdAt).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })}</small><h2>{b.customer.name} · NPR {b.amount.toLocaleString()}</h2></div><div className="row"><Badge status={b.status} />{b.payment && <Badge status={b.payment.status} />}</div></div><p>{b.trip.route.origin.name} → {b.trip.route.destination.name} · seats {b.seats.map(s => s.tripSeat.vehicleSeat.label).join(', ') || 'released'}</p>{b.passengers.map(p => <p className="muted" key={p.seatLabel}>{p.seatLabel}: {p.boardingPoint} → {p.destination}</p>)}<p><a href={'tel:' + b.customer.phone}>{b.customer.phone}</a>{b.customer.email ? ' · ' + b.customer.email : ''}</p>{b.payment?.proofs.map(p => <a className="button outline" key={p.id} href={'/api/images/' + p.imageKey} target="_blank">View payment proof</a>)}{b.payment?.duplicateReference && <p className="error">This transaction reference was also used on another booking. Investigate it before approving.</p>}{b.payment?.note && <p className="notice">{b.payment.note}</p>}{b.cancellation && <p className="notice">Cancelled: {b.cancellation.reason}{b.cancellation.refundStatus !== 'NOT_REQUIRED' ? ' · Refund ' + b.cancellation.refundStatus.replaceAll('_', ' ').toLowerCase() + ' (the admin settles this)' : ''}</p>}<div className="row">{b.payment && ['SUBMITTED', 'UNDER_REVIEW'].includes(b.payment.status) && ['PAYMENT_REVIEW', 'PAYMENT_RECONCILIATION_REQUIRED'].includes(b.status) && <><Button disabled={busy === b.id} onClick={() => decide(b, 'verify')}>Approve payment</Button><Button variant="outline" disabled={busy === b.id} onClick={() => decide(b, 'reject')}>Reject & release seats</Button><Button variant="outline" disabled={busy === b.id} onClick={() => decide(b, 'clarify')}>Ask clarification</Button></>}{CANCELLABLE.includes(b.status) && new Date(b.trip.departure) > new Date() && <Button variant="destructive" disabled={busy === b.id} onClick={() => cancelBooking(b)}>Cancel booking</Button>}</div></article>)}{!bookings.data?.length && <Empty text="No bookings match these filters" detail="Try another trip or booking status." />}</div>}
@@ -218,7 +221,8 @@ type HistoryTrip = {
 };
 
 export function DriverHistory() {
-  const q = useQuery({ queryKey: ['driver-history'], queryFn: () => api<{ items: HistoryTrip[] }>('/api/driver/history') });
+  const { apiBase, hrefBase } = useDriverScope();
+  const q = useQuery({ queryKey: ['driver-history'], queryFn: () => api<{ items: HistoryTrip[] }>(apiBase + '/history') });
   return (
     <>
       <p className="eyebrow">PAST OPERATIONS</p>
@@ -236,8 +240,8 @@ export function DriverHistory() {
                 <p>{new Date(trip.departure).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' })}</p>
                 <p className="muted">{trip.bookings.length} bookings · {passengers} passengers</p>
                 <div className="row">
-                  <Link className="button outline" href={'/driver/bookings?tripId=' + trip.id}>Booking history</Link>
-                  <Link className="button outline" href={'/driver/passengers?tripId=' + trip.id}>Passenger history</Link>
+                  <Link className="button outline" href={hrefBase + '/bookings?tripId=' + trip.id}>Booking history</Link>
+                  <Link className="button outline" href={hrefBase + '/passengers?tripId=' + trip.id}>Passenger history</Link>
                 </div>
               </article>
             );
@@ -249,6 +253,7 @@ export function DriverHistory() {
   );
 }
 export function DriverManifest({ tripId }: { tripId?: string }) {
+  const { apiBase } = useDriverScope();
   const [search, setSearch] = useState(''),
     [pending, setPending] = useState(''),
     [error, setError] = useState<unknown>(null),
@@ -257,7 +262,7 @@ export function DriverManifest({ tripId }: { tripId?: string }) {
   const client = useQueryClient();
   const trips = useQuery({
     queryKey: ['driver-trips'],
-    queryFn: () => api<{ items: DriverTrip[] }>('/api/driver/trips?days=90'),
+    queryFn: () => api<{ items: DriverTrip[] }>(apiBase + '/trips?days=90'),
   });
   const params = useSearchParams();
   const [chosen, setChosen] = useState(tripId || params.get('tripId') || '');
@@ -265,7 +270,7 @@ export function DriverManifest({ tripId }: { tripId?: string }) {
     queryKey: ['manifest', chosen],
     enabled: !!chosen,
     queryFn: () =>
-      api<{ items: Passenger[] }>('/api/driver/passengers?tripId=' + encodeURIComponent(chosen)),
+      api<{ items: Passenger[] }>(apiBase + '/passengers?tripId=' + encodeURIComponent(chosen)),
     refetchInterval: 15000,
   });
   const t = trips.data?.items.find((t) => t.id === chosen);
@@ -273,7 +278,7 @@ export function DriverManifest({ tripId }: { tripId?: string }) {
     setPending(p.id);
     setError(null);
     try {
-      await api('/api/driver/check-in', {
+      await api(apiBase + '/check-in', {
         method: 'POST',
         body: JSON.stringify({ passengerId: p.id, status }),
       });
@@ -290,7 +295,7 @@ export function DriverManifest({ tripId }: { tripId?: string }) {
       <h1>Passenger manifest</h1>
       <details className="card">
         <summary>Check a passenger’s ticket</summary>
-        <TicketCheck endpoint="/api/driver/validate-ticket" />
+        <TicketCheck endpoint={apiBase + '/validate-ticket'} />
       </details>
       {!tripId && (
         <label>
@@ -401,7 +406,7 @@ export function DriverManifest({ tripId }: { tripId?: string }) {
               onSubmit={onForm(async (f) => {
                 setError(null);
                 try {
-                  await api('/api/driver/issues', {
+                  await api(apiBase + '/issues', {
                     method: 'POST',
                     body: JSON.stringify({ tripId: chosen, note: f.get('note') }),
                   });

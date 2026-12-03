@@ -1,4 +1,5 @@
 'use client';
+import { useDriverScope } from './driver-scope';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
@@ -69,16 +70,16 @@ type Profile = {
 type StopRow = { name: string; offsetMinutes: string; kmFromOrigin: string; allowBoarding: boolean; allowDropoff: boolean };
 
 const nepal = (s: string) => new Date(s).toLocaleString('en-GB', { timeZone: 'Asia/Kathmandu' });
-const send = (body: unknown) => api('/api/driver/resources', { method: 'POST', body: JSON.stringify(body) });
-const useFleet = () => useQuery({ queryKey: ['driver-fleet'], queryFn: () => api<Fleet>('/api/driver/fleet') });
+const send = (apiBase: string, body: unknown) => api(apiBase + '/resources', { method: 'POST', body: JSON.stringify(body) });
+const useFleet = () => { const { apiBase } = useDriverScope(); return useQuery({ queryKey: ['driver-fleet'], queryFn: () => api<Fleet>(apiBase + '/fleet') }); };
 const pendingFor = (f: Fleet | undefined, kind: Submission['kind'], id: string) =>
   f?.submissions.find((s) => s.kind === kind && s.targetId === id && s.status === 'PENDING');
 
-async function uploadImage(file: File, purpose: 'driver' | 'vehicle' | 'qr') {
+async function uploadImage(apiBase: string, file: File, purpose: 'driver' | 'vehicle' | 'qr') {
   const form = new FormData();
   form.set('image', file);
   form.set('purpose', purpose);
-  return (await api<{ id: string }>('/api/driver/uploads', { method: 'POST', body: form })).id;
+  return (await api<{ id: string }>(apiBase + '/uploads', { method: 'POST', body: form })).id;
 }
 
 function Thumb({ id, onRemove, save }: { id: string; onRemove?: () => void; save?: string }) {
@@ -106,8 +107,9 @@ function ApprovalNote() {
 }
 
 export function DriverProfile() {
+  const { apiBase, driverId } = useDriverScope();
   const client = useQueryClient();
-  const q = useQuery({ queryKey: ['driver-profile'], queryFn: () => api<Profile>('/api/driver/profile') });
+  const q = useQuery({ queryKey: ['driver-profile'], queryFn: () => api<Profile>(apiBase + '/profile') });
   const [photo, setPhoto] = useState<string | null | undefined>(undefined),
     [error, setError] = useState<unknown>(null),
     [notice, setNotice] = useState(''),
@@ -141,7 +143,7 @@ export function DriverProfile() {
         className="card stack"
         onSubmit={onForm((f) =>
           run(async () => {
-            await api('/api/driver/profile', {
+            await api(apiBase + '/profile', {
               method: 'PATCH',
               body: JSON.stringify({
                 name: f.get('name'),
@@ -181,7 +183,7 @@ export function DriverProfile() {
             accept="image/*"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) void run(async () => setPhoto(await uploadImage(file, 'driver')), 'Photo uploaded. Save to keep it.');
+              if (file) void run(async () => setPhoto(await uploadImage(apiBase, file, 'driver')), 'Photo uploaded. Save to keep it.');
             }}
           />
         </label>
@@ -200,10 +202,10 @@ export function DriverProfile() {
             <dd>{new Date(p.licenseExpiry).toLocaleDateString('en-GB', { timeZone: 'Asia/Kathmandu' })}</dd>
           </div>
         </dl>
-        <p className="muted">Ask the admin to change your email or licence details.</p>
+        {!driverId && <p className="muted">Ask the admin to change your email or licence details.</p>}
         <Button disabled={busy}>{busy ? 'Saving…' : 'Save my details'}</Button>
       </form>
-      <form
+      {!driverId && <form
         className="card stack"
         onSubmit={onForm(async (f, form) => {
           if (f.get('next') !== f.get('again')) {
@@ -211,7 +213,7 @@ export function DriverProfile() {
             return;
           }
           const ok = await run(
-            () => api('/api/driver/password', { method: 'POST', body: JSON.stringify({ current: f.get('current'), next: f.get('next') }) }),
+            () => api(apiBase + '/password', { method: 'POST', body: JSON.stringify({ current: f.get('current'), next: f.get('next') }) }),
             'Your password was changed. Other devices were signed out.',
           );
           if (ok) form.reset();
@@ -233,12 +235,13 @@ export function DriverProfile() {
           </label>
         </div>
         <Button disabled={busy}>Change password</Button>
-      </form>
+      </form>}
     </>
   );
 }
 
 function VehicleForm({ fleet, vehicle, onDone }: { fleet: Fleet; vehicle?: Vehicle; onDone: () => void }) {
+  const { apiBase } = useDriverScope();
   const [images, setImages] = useState<string[]>(vehicle?.images.map((i) => i.key) ?? []),
     [grid, setGrid] = useState<Grid | null>(null),
     [error, setError] = useState<unknown>(null),
@@ -255,7 +258,7 @@ function VehicleForm({ fleet, vehicle, onDone }: { fleet: Fleet; vehicle?: Vehic
         }
         setBusy(true);
         try {
-          await send({
+          await send(apiBase, {
             kind: 'vehicles',
             ...(vehicle ? { targetId: vehicle.id } : {}),
             payload: {
@@ -328,7 +331,7 @@ function VehicleForm({ fleet, vehicle, onDone }: { fleet: Fleet; vehicle?: Vehic
             setError(null);
             try {
               for (const file of files) {
-                const id = await uploadImage(file, 'vehicle');
+                const id = await uploadImage(apiBase, file, 'vehicle');
                 setImages((old) => [...old, id]);
               }
             } catch (err) {
@@ -394,6 +397,7 @@ function VehicleForm({ fleet, vehicle, onDone }: { fleet: Fleet; vehicle?: Vehic
 }
 
 export function DriverVehicles() {
+  const { apiBase } = useDriverScope();
   const client = useQueryClient();
   const q = useFleet();
   const [form, setForm] = useState<{ vehicle?: Vehicle } | null>(null);
@@ -406,7 +410,7 @@ export function DriverVehicles() {
     if (!window.confirm('Delete this unused vehicle? Vehicles used by trips are kept as history.')) return;
     setProblem(null);
     try {
-      await api('/api/driver/resources/vehicles/' + id, { method: 'DELETE' });
+      await api(apiBase + '/resources/vehicles/' + id, { method: 'DELETE' });
       await client.invalidateQueries({ queryKey: ['driver-fleet'] });
     } catch (e) {
       setProblem(e);
@@ -466,6 +470,7 @@ export function DriverVehicles() {
 }
 
 function RouteForm({ fleet, route, onDone }: { fleet: Fleet; route?: RouteRow; onDone: () => void }) {
+  const { apiBase } = useDriverScope();
   const firstType = fleet.vehicles[0]?.type ?? fleet.vehicleTypes[0];
   /** Saved leg prices of one vehicle type, keyed the way the form shows them. */
   const savedLegs = (vehicleType: string): Record<string, string> => {
@@ -519,7 +524,7 @@ function RouteForm({ fleet, route, onDone }: { fleet: Fleet; route?: RouteRow; o
         setBusy(true);
         setError(null);
         try {
-          await send({
+          await send(apiBase, {
             kind: 'routes',
             ...(route ? { targetId: route.id } : {}),
             payload: {
@@ -657,6 +662,7 @@ function RouteForm({ fleet, route, onDone }: { fleet: Fleet; route?: RouteRow; o
 }
 
 export function DriverRoutes() {
+  const { apiBase } = useDriverScope();
   const client = useQueryClient();
   const q = useFleet();
   const [form, setForm] = useState<{ route?: RouteRow } | null>(null);
@@ -669,7 +675,7 @@ export function DriverRoutes() {
     if (!window.confirm('Delete this unused route? Routes used by trips are kept as history.')) return;
     setProblem(null);
     try {
-      await api('/api/driver/resources/routes/' + id, { method: 'DELETE' });
+      await api(apiBase + '/resources/routes/' + id, { method: 'DELETE' });
       await client.invalidateQueries({ queryKey: ['driver-fleet'] });
     } catch (e) {
       setProblem(e);
@@ -731,6 +737,7 @@ export function DriverRoutes() {
 }
 
 function PaymentForm({ qr, onDone }: { qr?: Qr; onDone: () => void }) {
+  const { apiBase } = useDriverScope();
   const [image, setImage] = useState(qr?.imageKey ?? ''),
     [error, setError] = useState<unknown>(null),
     [busy, setBusy] = useState(false);
@@ -746,7 +753,7 @@ function PaymentForm({ qr, onDone }: { qr?: Qr; onDone: () => void }) {
         setBusy(true);
         try {
           const accountNumber = String(f.get('accountNumber') || '').trim();
-          await send({
+          await send(apiBase, {
             kind: 'payment-qr',
             ...(qr ? { targetId: qr.id } : {}),
             payload: {
@@ -796,7 +803,7 @@ function PaymentForm({ qr, onDone }: { qr?: Qr; onDone: () => void }) {
             setBusy(true);
             setError(null);
             try {
-              setImage(await uploadImage(file, 'qr'));
+              setImage(await uploadImage(apiBase, file, 'qr'));
             } catch (err) {
               setError(err);
             } finally {
@@ -821,6 +828,7 @@ function PaymentForm({ qr, onDone }: { qr?: Qr; onDone: () => void }) {
 }
 
 export function DriverPayment() {
+  const { apiBase } = useDriverScope();
   const client = useQueryClient();
   const q = useFleet();
   const [form, setForm] = useState<{ qr?: Qr } | null>(null);
@@ -833,7 +841,7 @@ export function DriverPayment() {
     if (!window.confirm('Delete this unused payment account? Accounts attached to past trips are kept as history.')) return;
     setProblem(null);
     try {
-      await api('/api/driver/resources/payment-qr/' + id, { method: 'DELETE' });
+      await api(apiBase + '/resources/payment-qr/' + id, { method: 'DELETE' });
       await client.invalidateQueries({ queryKey: ['driver-fleet'] });
     } catch (e) {
       setProblem(e);
@@ -927,11 +935,12 @@ const clockLabel = (hour: number) => {
 };
 
 export function DriverSchedule() {
+  const { apiBase, hrefBase } = useDriverScope();
   const client = useQueryClient();
   const q = useFleet();
-  const trips = useQuery({ queryKey: ['driver-trips'], queryFn: () => api<{ items: OwnTrip[] }>('/api/driver/trips?days=90') });
+  const trips = useQuery({ queryKey: ['driver-trips'], queryFn: () => api<{ items: OwnTrip[] }>(apiBase + '/trips?days=90') });
   const { ask, dialog } = useAsk();
-  const schedules = useQuery({ queryKey: ['driver-schedules'], queryFn: () => api<{ items: PublishedSchedule[] }>('/api/driver/schedules') });
+  const schedules = useQuery({ queryKey: ['driver-schedules'], queryFn: () => api<{ items: PublishedSchedule[] }>(apiBase + '/schedules') });
   const [routeId, setRouteId] = useState(''),
     [departureTimes, setDepartureTimes] = useState(['']),
     [publishMode, setPublishMode] = useState<'single' | 'double'>('single'),
@@ -946,7 +955,7 @@ export function DriverSchedule() {
   const edit = async (t: OwnTrip, f: FormData) => {
     setBusy(true); setError(null);
     try {
-      await api('/api/driver/trips/' + t.id, { method: 'PATCH', body: JSON.stringify({
+      await api(apiBase + '/trips/' + t.id, { method: 'PATCH', body: JSON.stringify({
         departure: new Date(String(f.get('departure')) + ':00+05:45').toISOString(),
         arrival: new Date(String(f.get('arrival')) + ':00+05:45').toISOString(),
         bookingOpensAt: f.get('bookingOpensAt') ? new Date(String(f.get('bookingOpensAt')) + ':00+05:45').toISOString() : null,
@@ -976,7 +985,7 @@ export function DriverSchedule() {
     setError(null);
     setNotice('');
     try {
-      await api('/api/driver/trips/' + t.id + '/cancel', { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+      await api(apiBase + '/trips/' + t.id + '/cancel', { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
       setNotice('The trip was cancelled.');
       await client.invalidateQueries({ queryKey: ['driver-trips'] });
     } catch (e) {
@@ -1013,7 +1022,7 @@ export function DriverSchedule() {
     const nextEnd = answer.endsOn;
     setBusy(true); setError(null); setNotice('');
     try {
-      await api('/api/driver/schedules/' + id, { method: 'PATCH', body: JSON.stringify(action === 'extend' ? { action, endsOn: nextEnd } : { action }) });
+      await api(apiBase + '/schedules/' + id, { method: 'PATCH', body: JSON.stringify(action === 'extend' ? { action, endsOn: nextEnd } : { action }) });
       setNotice(`Schedule ${action === 'cancel' ? 'cancelled' : action === 'extend' ? 'extended' : action + 'd'}.`);
       await refreshSchedules();
     } catch (e) { setError(e); } finally { setBusy(false); }
@@ -1070,7 +1079,7 @@ export function DriverSchedule() {
             </div>
           ))}
           <div className="row"><Button type="button" variant="outline" onClick={() => setPlans((old) => [...old, { routeId: '', vehicleId: '', paymentQRId: '', departureTime: '06:00', fare: '' }])}>Add another route</Button><span className="muted">Preview: {dates > 0 ? dates * plans.length : 0} separate trips, in date order.</span></div>
-          <Button disabled={busy || !dates || plans.some((p) => !p.routeId || !p.vehicleId || !p.paymentQRId)} onClick={async () => { setBusy(true); setError(null); setNotice(''); try { const result = await api<{ created: number }>('/api/driver/schedules', { method: 'POST', body: JSON.stringify({ startsOn, endsOn, plans: plans.map((p) => ({ ...p, fare: p.fare ? Number(p.fare) : undefined })) }) }); setNotice(`${result.created} trips published across ${dates} days.`); await refreshSchedules(); } catch (e) { setError(e); } finally { setBusy(false); } }}>{busy ? 'Publishing…' : 'Publish schedule'}</Button>
+          <Button disabled={busy || !dates || plans.some((p) => !p.routeId || !p.vehicleId || !p.paymentQRId)} onClick={async () => { setBusy(true); setError(null); setNotice(''); try { const result = await api<{ created: number }>(apiBase + '/schedules', { method: 'POST', body: JSON.stringify({ startsOn, endsOn, plans: plans.map((p) => ({ ...p, fare: p.fare ? Number(p.fare) : undefined })) }) }); setNotice(`${result.created} trips published across ${dates} days.`); await refreshSchedules(); } catch (e) { setError(e); } finally { setBusy(false); } }}>{busy ? 'Publishing…' : 'Publish schedule'}</Button>
         </section>
         <section className="stack">
           <h2>Published schedules</h2>
@@ -1088,7 +1097,7 @@ export function DriverSchedule() {
             setNotice('');
             try {
               const published = departureTimes.filter(Boolean).length;
-              await api('/api/driver/trips', {
+              await api(apiBase + '/trips', {
                 method: 'POST',
                 body: JSON.stringify({
                   vehicleId: f.get('vehicleId'),
@@ -1190,8 +1199,8 @@ export function DriverSchedule() {
               {money(t.fare)} · {t.confirmedPassengers} confirmed
             </p>
             <div className="row">
-              <a className="button" href={'/driver/bookings?tripId=' + t.id + '&manual=1'}>Add passenger booking</a>
-              <a className="button outline" href={'/driver/bookings?tripId=' + t.id}>View bookings</a>
+              <a className="button" href={hrefBase + '/bookings?tripId=' + t.id + '&manual=1'}>Add passenger booking</a>
+              <a className="button outline" href={hrefBase + '/bookings?tripId=' + t.id}>View bookings</a>
               <Button variant="outline" onClick={() => cancel(t)}>Cancel trip</Button>
             </div>
             <div className="row">
