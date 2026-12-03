@@ -10,6 +10,7 @@ import { signTicket, ticketSummary, verifyTicket } from './tickets';
 import { tripManifest, vehicleBookingsExport, vehicleShifts } from './manifest';
 import { tripSeatBoard } from './seat-board';
 import { cancelBooking, cancelTrip, updateRefund } from './cancellations';
+import { applyWinner, confirmDraw, discardDraw, drawEntrants, drawTrips, getDraw, listDraws, payWinner, revokeWinner, runDraw, winnerTargets } from './lucky-draw';
 import { randomUUID, randomInt } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { login } from './auth';
@@ -596,6 +597,25 @@ export async function handle(req: Request, path: string[]): Promise<Response> {
         throw new ApiError(404, 'Not found.');
       }
 
+      if (resource === 'lucky-draws') {
+        const [, , id, action] = path;
+        if (method === 'GET' && id === 'trips') return json({ items: await drawTrips(url.searchParams.get('date'), url.searchParams.get('routeId')) });
+        if (method === 'GET' && id === 'entrants') return json(await drawEntrants(url.searchParams.get('tripId')));
+        if (method === 'GET' && !id) return json(await listDraws(pagination(url)));
+        if (method === 'GET' && id && !action) return json(await getDraw(id));
+        if (method === 'POST' && !id) return json(await runDraw(admin.id, await body(req)), 201);
+        if (method === 'POST' && id && action === 'confirm') return json(await confirmDraw(admin.id, id));
+        if (method === 'POST' && id && action === 'discard') return json(await discardDraw(admin.id, id, await body(req)));
+        throw new ApiError(404, 'Not found.');
+      }
+      if (resource === 'lucky-winners' && path[2]) {
+        const [, , id, action] = path;
+        if (method === 'GET' && action === 'targets') return json(await winnerTargets(id));
+        if (method === 'POST' && action === 'apply') return json(await applyWinner(admin.id, id, await body(req)));
+        if (method === 'POST' && action === 'payout') return json(await payWinner(admin.id, id, await body(req)));
+        if (method === 'POST' && action === 'revoke') return json(await revokeWinner(admin.id, id, await body(req)));
+        throw new ApiError(404, 'Not found.');
+      }
       if (resource === 'bookings' && path[2]) {
         const id = path[2];
         if (path[3] === 'cancel' && method === 'POST') {

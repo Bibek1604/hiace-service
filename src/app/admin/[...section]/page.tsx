@@ -6,6 +6,7 @@ import { LayoutEditor, LayoutsAdmin } from '@/components/layouts';
 import { RouteStops } from '@/components/route-stops';
 import { DriverRequests } from '@/components/driver-requests';
 import { SiteContentAdmin } from '@/components/site-admin';
+import { LuckyDrawAdmin } from '@/components/lucky-draw';
 import { AdminDriverPortal, DriverToolsPicker } from '@/components/admin-driver-portal';
 const DRIVER_SECTIONS = ['schedule', 'trips', 'bookings', 'passengers', 'vehicles', 'routes', 'payment', 'profile', 'history'];
 export default async function Page({ params }: { params: Promise<{ section: string[] }> }) {
@@ -22,6 +23,7 @@ export default async function Page({ params }: { params: Promise<{ section: stri
     return <AdminDriverPortal key={section.join('/')} driverId={section[1]} section={part} tripId={section[4]} />;
   }
   if (resource === 'website') return <SiteContentAdmin />;
+  if (resource === 'lucky-draw' && !section[1]) return <LuckyDrawAdmin />;
   if (resource === 'payments') return <Payments />;
   if (resource === 'tickets') return <TicketCheckPage />;
   if (resource === 'audit') return <AuditLogPage />;

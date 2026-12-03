@@ -353,22 +353,48 @@ type Slot = { departure: Date; arrival: Date; vehicleId: string };
  */
 async function assertSlotsFree(driverId: string, slots: Slot[]) {
   if (!slots.length) return;
-  const clash = () => new ApiError(409, 'This vehicle or driver already has an overlapping trip.');
   // Every slot here shares one driver, so any two that overlap in time conflict.
   const ordered = [...slots].sort((x, y) => x.departure.getTime() - y.departure.getTime());
-  for (let i = 1; i < ordered.length; i++) if (ordered[i].departure < ordered[i - 1].arrival) throw clash();
+  for (let i = 1; i < ordered.length; i++) {
+    const [a, b] = [ordered[i - 1], ordered[i]];
+    if (b.departure < a.arrival)
+      throw new ApiError(
+        409,
+        `On ${nepalDay(a.departure)}, the ${nepalClock(a.departure)} trip arrives at ${nepalClock(a.arrival)}, after the ${nepalClock(b.departure)} trip should leave. ` +
+          'Make the later departure time after the earlier trip arrives.',
+      );
+  }
   const last = ordered.reduce((max, slot) => (slot.arrival > max ? slot.arrival : max), ordered[0].arrival);
+  const vehicleIds = [...new Set(slots.map((slot) => slot.vehicleId))];
   const existing = await db.trip.findMany({
     where: {
       status: { in: [...activeTripStatuses] },
       departure: { lt: last },
       arrival: { gt: ordered[0].departure },
-      OR: [{ vehicleId: { in: [...new Set(slots.map((slot) => slot.vehicleId))] } }, { assignments: { some: { driverId, endedAt: null } } }],
+      OR: [{ vehicleId: { in: vehicleIds } }, { assignments: { some: { driverId, endedAt: null } } }],
     },
-    select: { departure: true, arrival: true },
+    select: {
+      departure: true, arrival: true, vehicleId: true,
+      vehicle: { select: { registration: true } },
+      route: { select: { origin: { select: { name: true } }, destination: { select: { name: true } } } },
+      assignments: { where: { driverId, endedAt: null }, select: { id: true } },
+    },
+    orderBy: { departure: 'asc' },
   });
-  for (const slot of slots) if (existing.some((t) => t.departure < slot.arrival && t.arrival > slot.departure)) throw clash();
+  for (const slot of slots) {
+    // A clash is the same vehicle, or the same driver on any vehicle.
+    const t = existing.find((e) => e.departure < slot.arrival && e.arrival > slot.departure && (e.vehicleId === slot.vehicleId || e.assignments.length > 0));
+    if (t)
+      throw new ApiError(
+        409,
+        `On ${nepalDay(slot.departure)}, the ${nepalClock(slot.departure)} departure overlaps an existing trip: ` +
+          `${t.route.origin.name} → ${t.route.destination.name}, ${nepalClock(t.departure)}–${nepalClock(t.arrival)} (${t.vehicle.registration}). ` +
+          'Choose another time or dates, or cancel that trip first.',
+      );
+  }
 }
+const nepalDay = (d: Date) => d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kathmandu', day: 'numeric', month: 'short', year: 'numeric' });
+const nepalClock = (d: Date) => d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kathmandu', hour: '2-digit', minute: '2-digit' });
 
 /** The departures of a schedule still to come, in date order. */
 function scheduleSlots(

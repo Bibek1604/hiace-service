@@ -351,6 +351,7 @@ model Trip {
  assignments TripDriverAssignment[]
  seats TripSeat[]
  bookings Booking[]
+ luckyDraws LuckyDraw[]
  @@index([departure, status])
  @@index([operatorId, departure])
  @@index([operatorId, bookingOpensAt, bookingClosesAt])
@@ -447,6 +448,8 @@ model Booking {
  @@index([operatorId, createdAt(sort: Desc)])
  @@index([customerId])
  notifications NotificationOutbox[]
+ luckyWins LuckyDrawWinner[] @relation("LuckyWinnerBooking")
+ luckyDiscount LuckyDrawWinner? @relation("LuckyDiscountBooking")
 }
 model BookingSeat {
  id String @id @default(cuid())
@@ -470,6 +473,7 @@ model Passenger {
  boardingPoint String
  destination String
  checkIn DriverCheckIn?
+ luckyWins LuckyDrawWinner[]
  @@unique([bookingId, seatLabel])
 }
 model BookingCancellation {
@@ -621,4 +625,71 @@ model SiteContent {
  value Json
  updatedAt DateTime @default(now()) @updatedAt
  updatedBy String?
+}
+
+enum LuckyDrawStatus {
+ DRAWN
+ CONFIRMED
+ DISCARDED
+}
+enum LuckyWinnerStatus {
+ AWARDED
+ DISCOUNT_APPLIED
+ CASHBACK_DUE
+ CASHBACK_PAID
+ REVOKED
+}
+/// One random draw among the confirmed passengers of a trip. DRAWN results are a preview until the admin confirms or discards them.
+model LuckyDraw {
+ id String @id @default(cuid())
+ operatorId String
+ tripId String
+ trip Trip @relation(fields: [tripId], references: [id])
+ title String @default("")
+ discountPercent Int
+ winnerCount Int
+ /// The passengers that were in the draw, as they were when it ran.
+ entrants Json
+ status LuckyDrawStatus @default(DRAWN)
+ note String @default("")
+ createdById String
+ confirmedById String?
+ confirmedAt DateTime?
+ discardedById String?
+ discardedAt DateTime?
+ discardReason String?
+ createdAt DateTime @default(now())
+ winners LuckyDrawWinner[]
+ @@index([tripId, createdAt])
+ @@index([createdAt(sort: Desc)])
+}
+model LuckyDrawWinner {
+ id String @id @default(cuid())
+ drawId String
+ draw LuckyDraw @relation(fields: [drawId], references: [id])
+ position Int
+ bookingId String
+ booking Booking @relation("LuckyWinnerBooking", fields: [bookingId], references: [id])
+ passengerId String
+ passenger Passenger @relation(fields: [passengerId], references: [id])
+ name String
+ phone String
+ seatLabel String
+ bookingReference String
+ discountPercent Int
+ status LuckyWinnerStatus @default(AWARDED)
+ /// The booking the discount went to: the winning booking or a later one, such as the return journey.
+ appliedBookingId String? @unique
+ appliedBooking Booking? @relation("LuckyDiscountBooking", fields: [appliedBookingId], references: [id])
+ originalAmount Int?
+ discountAmount Int?
+ appliedById String?
+ appliedAt DateTime?
+ payoutReference String?
+ note String @default("")
+ updatedAt DateTime @updatedAt
+ @@unique([drawId, bookingId])
+ @@unique([drawId, passengerId])
+ @@unique([drawId, position])
+ @@index([bookingId])
 }

@@ -928,11 +928,6 @@ const nepalDate = (offset = 0) => {
   d.setDate(d.getDate() + offset);
   return d.toLocaleDateString('en-CA');
 };
-const clockLabel = (hour: number) => {
-  const suffix = hour < 12 ? 'AM' : 'PM';
-  const shown = hour % 12 || 12;
-  return `${shown}:00 ${suffix}`;
-};
 
 export function DriverSchedule() {
   const { apiBase, hrefBase } = useDriverScope();
@@ -944,8 +939,6 @@ export function DriverSchedule() {
   const [routeId, setRouteId] = useState(''),
     [departureTimes, setDepartureTimes] = useState(['']),
     [publishMode, setPublishMode] = useState<'single' | 'double'>('single'),
-    [amHour, setAmHour] = useState(6),
-    [pmHour, setPmHour] = useState(16),
     [startsOn, setStartsOn] = useState(nepalDate(1)),
     [endsOn, setEndsOn] = useState(nepalDate(7)),
     [plans, setPlans] = useState<SchedulePlan[]>([{ routeId: '', vehicleId: '', paymentQRId: '', departureTime: '06:00', fare: '' }]),
@@ -997,15 +990,10 @@ export function DriverSchedule() {
     setPublishMode('double');
     setPlans((old) => {
       const next = [...old];
-      while (next.length < 2) next.push({ routeId: '', vehicleId: '', paymentQRId: '', departureTime: '16:00', fare: '' });
-      next[0] = { ...next[0], departureTime: `${String(amHour).padStart(2, '0')}:00` };
-      next[1] = { ...next[1], departureTime: `${String(pmHour).padStart(2, '0')}:00` };
+      // A return trip is offered by default; its time is set in its own box and it can be removed.
+      if (next.length < 2) next.push({ routeId: '', vehicleId: '', paymentQRId: '', departureTime: '16:00', fare: '' });
       return next;
     });
-  };
-  const changeTripHour = (index: 0 | 1, hour: number) => {
-    if (index === 0) setAmHour(hour); else setPmHour(hour);
-    updatePlan(index, { departureTime: `${String(hour).padStart(2, '0')}:00` });
   };
   const dates = startsOn && endsOn && startsOn <= endsOn ? Math.floor((Date.parse(endsOn + 'T00:00:00Z') - Date.parse(startsOn + 'T00:00:00Z')) / 86400000) + 1 : 0;
   const refreshSchedules = async () => {
@@ -1048,17 +1036,7 @@ export function DriverSchedule() {
         {publishMode === 'double' && <>
         <section className="card stack">
           <div className="spread"><div><h2>Long-term trip publishing</h2><p className="muted">Publish one or more existing routes across consecutive dates. Each date becomes its own bookable trip.</p></div></div>
-          <div className="grid-2">
-            <label>
-              Morning departure: <strong>{clockLabel(amHour)}</strong>
-              <input aria-label="Morning departure time" type="range" min={0} max={11} step={1} value={amHour} onChange={(e) => changeTripHour(0, Number(e.target.value))} />
-            </label>
-            <label>
-              Afternoon/evening return: <strong>{clockLabel(pmHour)}</strong>
-              <input aria-label="Return departure time" type="range" min={12} max={23} step={1} value={pmHour} onChange={(e) => changeTripHour(1, Number(e.target.value))} />
-            </label>
-          </div>
-          <p className="muted">The AM slider controls route schedule 1; the PM slider controls route schedule 2. Add more schedules if needed.</p>
+          <p className="muted">Set each route schedule’s departure time below. With one vehicle, the outbound trip must arrive before the return trip leaves.</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             {[7, 14, 30].map((days) => <Button key={days} type="button" variant="outline" onClick={() => { setStartsOn(nepalDate(1)); setEndsOn(nepalDate(days)); }}>{days} days</Button>)}
           </div>

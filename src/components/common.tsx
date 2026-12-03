@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { BusFront, ArrowRight, ShieldCheck, Ticket, Search, House, LogOut, ChevronLeft, Menu, BarChart3, BookOpen, CalendarClock, CalendarDays, CarFront, CreditCard, MapPin, FileText, LayoutDashboard, Map, Settings, UserRound, Users, WalletCards, History } from 'lucide-react';
+import { BusFront, ArrowRight, ShieldCheck, Ticket, Search, House, LogOut, ChevronLeft, Menu, BarChart3, BookOpen, CalendarClock, CalendarDays, CarFront, CreditCard, MapPin, FileText, LayoutDashboard, Map, Settings, UserRound, Users, WalletCards, History, Gift } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -341,7 +341,7 @@ export function StaffShell({
     ? [
         { label: 'Overview', links: ['dashboard'] },
         // Daily work first; the setup pages change rarely, so they sit below.
-        { label: 'Daily work', links: ['trips', 'driver-tools', 'bookings', 'payments', 'vehicles', 'driver-requests'] },
+        { label: 'Daily work', links: ['trips', 'driver-tools', 'bookings', 'payments', 'lucky-draw', 'vehicles', 'driver-requests'] },
         { label: 'Fleet & routes', links: ['drivers', 'seat-layouts', 'routes', 'locations', 'fares', 'payment-qr'] },
         { label: 'Reports & settings', links: ['reports', 'audit', 'tickets', 'website', 'settings'] },
       ]
@@ -352,7 +352,7 @@ export function StaffShell({
       ];
   const labels: Record<string, string> = { 'seat-layouts': 'seat layouts', 'payment-qr': 'payment accounts', schedule: 'publish route', 'driver-requests': 'driver changes', 'driver-tools': 'driver tools', audit: 'audit log', ...(role === 'admin' ? { vehicles: 'vehicles & shifts' } : {}) };
   const icons: Record<string, React.ComponentType<{ size?: number }>> = {
-    dashboard: LayoutDashboard, drivers: Users, 'driver-tools': CalendarClock, 'driver-requests': FileText, locations: Map, audit: History, vehicles: CarFront, 'seat-layouts': LayoutDashboard, routes: Map, fares: WalletCards,
+    dashboard: LayoutDashboard, drivers: Users, 'driver-tools': CalendarClock, 'lucky-draw': Gift, 'driver-requests': FileText, locations: Map, audit: History, vehicles: CarFront, 'seat-layouts': LayoutDashboard, routes: Map, fares: WalletCards,
     trips: CalendarClock, bookings: BookOpen, payments: CreditCard, 'payment-qr': CreditCard, reports: BarChart3, tickets: Ticket,
     website: FileText, settings: Settings, profile: UserRound, payment: CreditCard, schedule: CalendarClock, passengers: Users, history: History,
   };
