@@ -951,7 +951,7 @@ export function DriverSchedule() {
     [departureTimes, setDepartureTimes] = useState(['']),
     [publishMode, setPublishMode] = useState<'single' | 'double'>('single'),
     [startsOn, setStartsOn] = useState(nepalDate(1)),
-    [endsOn, setEndsOn] = useState(nepalDate(7)),
+    [endsOn, setEndsOn] = useState(nepalDate(30)),
     [plans, setPlans] = useState<SchedulePlan[]>([{ routeId: '', vehicleId: '', paymentQRId: '', departureTime: '06:00', fare: '' }]),
     [error, setError] = useState<unknown>(null),
     [notice, setNotice] = useState(''),
@@ -998,15 +998,8 @@ export function DriverSchedule() {
     }
   }
   const updatePlan = (index: number, patch: Partial<SchedulePlan>) => setPlans((old) => old.map((plan, i) => i === index ? { ...plan, ...patch } : plan));
-  const chooseDoubleTrip = () => {
-    setPublishMode('double');
-    setPlans((old) => {
-      const next = [...old];
-      // A return trip is offered by default; its time is set in its own box and it can be removed.
-      if (next.length < 2) next.push({ routeId: '', vehicleId: '', paymentQRId: '', departureTime: '16:00', fare: '' });
-      return next;
-    });
-  };
+  // Repeating starts with one route; a return trip is added only when asked for.
+  const chooseDoubleTrip = () => setPublishMode('double');
   const dates = startsOn && endsOn && startsOn <= endsOn ? Math.floor((Date.parse(endsOn + 'T00:00:00Z') - Date.parse(startsOn + 'T00:00:00Z')) / 86400000) + 1 : 0;
   const refreshSchedules = async () => {
     await Promise.all([client.invalidateQueries({ queryKey: ['driver-schedules'] }), client.invalidateQueries({ queryKey: ['driver-trips'] })]);
@@ -1036,10 +1029,10 @@ export function DriverSchedule() {
       <ErrorBox error={error || trips.error} />
       <section className="card stack">
         <div role="tablist" aria-label="Trip publishing mode" className="row">
-          <Button type="button" role="tab" aria-selected={publishMode === 'single'} variant={publishMode === 'single' ? 'default' : 'outline'} onClick={() => setPublishMode('single')}>Single trip</Button>
-          <Button type="button" role="tab" aria-selected={publishMode === 'double'} variant={publishMode === 'double' ? 'default' : 'outline'} onClick={chooseDoubleTrip}>Double trip</Button>
+          <Button type="button" role="tab" aria-selected={publishMode === 'single'} variant={publishMode === 'single' ? 'default' : 'outline'} onClick={() => setPublishMode('single')}>One-off trips</Button>
+          <Button type="button" role="tab" aria-selected={publishMode === 'double'} variant={publishMode === 'double' ? 'default' : 'outline'} onClick={chooseDoubleTrip}>Repeat daily</Button>
         </div>
-        <p className="muted">{publishMode === 'single' ? 'Publish one or more individual departures.' : 'Publish outbound and return routes across a range of dates. Each is its own schedule, and each date becomes its own bookable trip.'}</p>
+        <p className="muted">{publishMode === 'single' ? 'Publish one or more individual departures.' : 'Publish a route every day for 7 days, a month or longer. Each day becomes its own bookable trip. Add a return trip if the vehicle comes back the same day.'}</p>
       </section>
       {missing.length > 0 ? (
         <p className="notice">Before you can publish a route, you need an active {missing.join(', ')}.</p>
@@ -1047,8 +1040,8 @@ export function DriverSchedule() {
         <>
         {publishMode === 'double' && <>
         <section className="card stack">
-          <div className="spread"><div><h2>Long-term trip publishing</h2><p className="muted">Publish one or more existing routes across consecutive dates. Each date becomes its own bookable trip.</p></div></div>
-          <p className="muted">Set each route schedule’s departure time below. With one vehicle, the outbound trip must arrive before the return trip leaves.</p>
+          <div className="spread"><div><h2>Long-term trip publishing</h2><p className="muted">The same route, every day.</p></div></div>
+          <p className="muted">Choose the dates, then the route, vehicle and departure time. Days that already have this trip are skipped. If you add a return trip, it must leave after the first trip arrives.</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             {[7, 14, 30].map((days) => <Button key={days} type="button" variant="outline" onClick={() => { setStartsOn(nepalDate(1)); setEndsOn(nepalDate(days)); }}>{days} days</Button>)}
           </div>
@@ -1058,7 +1051,7 @@ export function DriverSchedule() {
           </div>
           {plans.map((plan, index) => (
             <div className="card stack" key={index}>
-              <div className="spread"><h3>Route schedule {index + 1}</h3>{plans.length > 1 && <Button type="button" variant="outline" onClick={() => setPlans((old) => old.filter((_, i) => i !== index))}>Remove</Button>}</div>
+              <div className="spread"><h3>{index === 0 ? 'Trip' : index === 1 ? 'Return trip' : 'Route ' + (index + 1)}</h3>{plans.length > 1 && <Button type="button" variant="outline" onClick={() => setPlans((old) => old.filter((_, i) => i !== index))}>Remove</Button>}</div>
               <div className="grid-2">
                 <label>Route *<select required value={plan.routeId} onChange={(e) => updatePlan(index, { routeId: e.target.value })}><option value="">Choose a route</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.origin.name} → {r.destination.name}</option>)}</select></label>
                 <label>Vehicle *<select required value={plan.vehicleId} onChange={(e) => updatePlan(index, { vehicleId: e.target.value })}><option value="">Choose a vehicle</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.registration}</option>)}</select></label>
@@ -1067,8 +1060,8 @@ export function DriverSchedule() {
               <Linked route={routes.find((r) => r.id === plan.routeId)} qr={linkedQr} />
             </div>
           ))}
-          <div className="row"><Button type="button" variant="outline" onClick={() => setPlans((old) => [...old, { routeId: '', vehicleId: '', paymentQRId: '', departureTime: '06:00', fare: '' }])}>Add another route</Button><span className="muted">Preview: {dates > 0 ? dates * plans.length : 0} separate trips, in date order.</span></div>
-          <Button disabled={busy || !dates || plans.some((p) => !p.routeId || !p.vehicleId || !p.departureTime)} onClick={async () => { setBusy(true); setError(null); setNotice(''); try { const result = await api<{ created: number }>(apiBase + '/schedules', { method: 'POST', body: JSON.stringify({ startsOn, endsOn, plans: plans.map((p) => ({ routeId: p.routeId, vehicleId: p.vehicleId, departureTime: p.departureTime })) }) }); setNotice(`${result.created} trips published across ${dates} days.`); await refreshSchedules(); } catch (e) { setError(e); } finally { setBusy(false); } }}>{busy ? 'Publishing…' : 'Publish schedule'}</Button>
+          <div className="row"><Button type="button" variant="outline" onClick={() => setPlans((old) => [...old, { routeId: '', vehicleId: old[0]?.vehicleId ?? '', paymentQRId: '', departureTime: '16:00', fare: '' }])}>{plans.length === 1 ? 'Add return trip' : 'Add another route'}</Button><span className="muted">Preview: {dates > 0 ? dates * plans.length : 0} separate trips, in date order.</span></div>
+          <Button disabled={busy || !dates || plans.some((p) => !p.routeId || !p.vehicleId || !p.departureTime)} onClick={async () => { setBusy(true); setError(null); setNotice(''); try { const result = await api<{ created: number; skipped: number }>(apiBase + '/schedules', { method: 'POST', body: JSON.stringify({ startsOn, endsOn, plans: plans.map((p) => ({ routeId: p.routeId, vehicleId: p.vehicleId, departureTime: p.departureTime })) }) }); setNotice(`${result.created} trips published across ${dates} days.` + (result.skipped ? ` ${result.skipped} day${result.skipped === 1 ? ' was' : 's were'} already published and left as they were.` : '')); await refreshSchedules(); } catch (e) { setError(e); } finally { setBusy(false); } }}>{busy ? 'Publishing…' : 'Publish schedule'}</Button>
         </section>
         <section className="stack">
           <h2>Published schedules</h2>

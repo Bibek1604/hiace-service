@@ -486,10 +486,22 @@ export async function createOwnSchedules(driverId: string, raw: unknown) {
     if (!route || !vehicle || !qr) throw new ApiError(400, 'Choose active routes, vehicles, and payment accounts that belong to you.');
     const [hours, minutes] = plan.departureTime.split(':').map(Number);
     const departureMinutes = hours * 60 + minutes;
-    plans.push({ plan, route, vehicle, qr, departureMinutes, slots: scheduleSlots({ startsOn, endsOn, departureMinutes, vehicleId: vehicle.id }, route.durationMinutes) });
+    const all = scheduleSlots({ startsOn, endsOn, departureMinutes, vehicleId: vehicle.id }, route.durationMinutes);
+    // Publishing the same route again over dates it already runs is fine: days that already have this exact
+    // trip (same route, vehicle and departure) are skipped instead of being refused as overlaps.
+    const already = all.length
+      ? new Set((await db.trip.findMany({
+          where: { routeId: route.id, vehicleId: vehicle.id, status: { in: [...activeTripStatuses] }, departure: { in: all.map((slot) => slot.departure) } },
+          select: { departure: true },
+        })).map((t) => t.departure.getTime()))
+      : new Set<number>();
+    const slots = all.filter((slot) => !already.has(slot.departure.getTime()));
+    plans.push({ plan, route, vehicle, qr, departureMinutes, slots, skipped: all.length - slots.length });
   }
   const slots = plans.flatMap((p) => p.slots);
-  if (!slots.length) throw new ApiError(400, 'Every departure in those dates is already in the past. Choose later dates.');
+  const skipped = plans.reduce((n, p) => n + p.skipped, 0);
+  if (!slots.length)
+    throw new ApiError(400, skipped ? 'This route is already published on every one of those days at that time.' : 'Every departure in those dates is already in the past. Choose later dates.');
   assertLicensed(driver.licenseExpiry, slots);
   await assertSlotsFree(driverId, slots);
 
@@ -497,6 +509,7 @@ export async function createOwnSchedules(driverId: string, raw: unknown) {
   const schedules = [], tripIds: string[] = [], scheduleIds: string[] = [];
   try {
     for (const { plan, route, vehicle, qr, departureMinutes, slots: own } of plans) {
+      if (!own.length) continue;
       const schedule = await db.tripSchedule.create({
         data: {
           batchId,
@@ -523,7 +536,7 @@ export async function createOwnSchedules(driverId: string, raw: unknown) {
     throw error;
   }
   await db.auditLog.create({ data: { actorId: driverId, operatorId: driver.operatorId, action: 'PUBLISH_TRIP_SCHEDULES', targetId: batchId, details: { schedules: schedules.length, trips: tripIds.length, startsOn: input.startsOn, endsOn: input.endsOn } } });
-  return { batchId, schedules, created: tripIds.length };
+  return { batchId, schedules, created: tripIds.length, skipped };
 }
 
 export async function ownSchedules(driverId: string) {
